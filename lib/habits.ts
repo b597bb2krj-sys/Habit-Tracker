@@ -9,16 +9,19 @@ export type Habit = {
   id: string;
   name: string;
   goal: number; // days a week, 1 to 7
-  cat: string; // a CATEGORIES id, or '' for none
+  cat: string; // the id of a built-in or own category, or '' for none
   created: number;
   days: Record<string, 1>; // '2026-12-29': 1
 };
-export type State = { version: 1; habits: Habit[]; theme: Theme | null };
+export type Category = { id: string; name: string };
+export type State = { version: 1; habits: Habit[]; theme: Theme | null; categories?: Category[] }; // categories: the person's own
 
 export type Op =
   | { type: 'save'; habit: Omit<Habit, 'days'> & { days?: Habit['days'] } }
   | { type: 'delete'; id: string }
   | { type: 'mark'; id: string; day: string; on: boolean }
+  | { type: 'category'; category: Category }
+  | { type: 'delete-category'; id: string }
   | { type: 'theme'; theme: Theme };
 
 export const CATEGORIES = [
@@ -29,6 +32,13 @@ export const CATEGORIES = [
 
 export const EMPTY: State = { version: 1, habits: [], theme: null };
 export const MAX_HABITS = 200;
+export const MAX_CATEGORIES = 30;
+export const MAX_CATEGORY_NAME = 40;
+
+export const isBuiltIn = (id: string) => CATEGORIES.some((c) => c.id === id);
+/** The built-in categories, then the person's own. */
+export const allCategories = (s: State | null): Category[] => [...CATEGORIES, ...(s?.categories ?? [])];
+export const findCategory = (list: Category[], name: string) => list.find((c) => c.name.toLowerCase() === name.trim().toLowerCase());
 
 /** Applying the same op twice gives the same result, so retries are safe. */
 export function applyOp(s: State, op: Op): State {
@@ -50,6 +60,18 @@ export function applyOp(s: State, op: Op): State {
           return { ...h, days: op.on ? { ...days, [op.day]: 1 } : days };
         }),
       };
+    case 'category': {
+      const own = s.categories ?? [];
+      const { id } = op.category;
+      if (own.some((c) => c.id === id)) return { ...s, categories: own.map((c) => (c.id === id ? { ...c, ...op.category } : c)) };
+      if (isBuiltIn(id) || own.length >= MAX_CATEGORIES) return s;
+      return { ...s, categories: [...own, op.category] };
+    }
+    case 'delete-category': {
+      // Its habits stay, with no category.
+      if (!s.categories?.some((c) => c.id === op.id)) return s;
+      return { ...s, categories: s.categories.filter((c) => c.id !== op.id), habits: s.habits.map((h) => (h.cat === op.id ? { ...h, cat: '' } : h)) };
+    }
     case 'theme':
       return { ...s, theme: op.theme };
   }
@@ -65,10 +87,13 @@ const isId = (v: unknown): v is string => typeof v === 'string' && ID.test(v) &&
 const isDay = (v: unknown): v is string => typeof v === 'string' && DAY.test(v);
 const isTheme = (v: unknown): v is Theme =>
   isObj(v) && typeof v.bg === 'string' && HEX.test(v.bg) && typeof v.mark === 'string' && HEX.test(v.mark);
+const isCategory = (v: unknown): v is Category => isObj(v) && isId(v.id) && typeof v.name === 'string' && v.name.length <= MAX_CATEGORY_NAME;
 
 function parseOp(o: unknown): Op | null {
   if (!isObj(o)) return null;
   if (o.type === 'delete' && isId(o.id)) return { type: 'delete', id: o.id };
+  if (o.type === 'delete-category' && isId(o.id)) return { type: 'delete-category', id: o.id };
+  if (o.type === 'category' && isCategory(o.category) && o.category.name.trim()) return { type: 'category', category: { id: o.category.id, name: o.category.name.trim() } };
   if (o.type === 'mark' && isId(o.id) && isDay(o.day) && typeof o.on === 'boolean') return { type: 'mark', id: o.id, day: o.day, on: o.on };
   if (o.type === 'theme' && isTheme(o.theme)) return { type: 'theme', theme: { bg: o.theme.bg, mark: o.theme.mark } };
   if (o.type === 'save' && isObj(o.habit)) {
@@ -94,5 +119,6 @@ export function parseOps(v: unknown): Op[] | null {
 export function parseState(v: unknown): State {
   if (!isObj(v) || !Array.isArray(v.habits) || !v.habits.every((h) => isObj(h) && isId(h.id) && typeof h.name === 'string' && isObj(h.days)))
     throw new Error('The saved habits file is not readable');
+  if (v.categories !== undefined && !(Array.isArray(v.categories) && v.categories.every(isCategory))) throw new Error('The saved categories are not readable');
   return { ...v, version: 1, habits: v.habits as Habit[], theme: isTheme(v.theme) ? v.theme : null };
 }

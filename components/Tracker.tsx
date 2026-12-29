@@ -1,10 +1,11 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { CATEGORIES, type Habit, type Theme } from '@/lib/habits';
+import { allCategories, CATEGORIES, findCategory, isBuiltIn, MAX_CATEGORIES, type Habit, type Theme } from '@/lib/habits';
 import { addDays, count, dayKey, isOn, monday, streaks } from '@/lib/stats';
 import { BASE, themeVars } from '@/lib/theme';
 import { account, forget } from './account';
+import { CategoryDialog, type CategoryDraft } from './CategoryDialog';
 import { Cross } from './Cross';
 import { HabitDialog, type Draft } from './HabitDialog';
 import { ThemePanel } from './ThemePanel';
@@ -69,6 +70,7 @@ export function Tracker({ demo, name }: { demo: boolean; name: string }) {
   const [week, setWeek] = useState(0);
   const [open, setOpen] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [category, setCategory] = useState<CategoryDraft | null>(null);
   const [colours, setColours] = useState(false);
   const [preview, setPreview] = useState<Theme | null>(null);
   const [deleted, setDeleted] = useState<Habit | null>(null);
@@ -77,17 +79,28 @@ export function Tracker({ demo, name }: { demo: boolean; name: string }) {
   useTheme(theme);
 
   const habits = state?.habits ?? [];
+  const categories = allCategories(state);
+  const own = state?.categories ?? [];
   const today = dayKey(now);
   const start = addDays(monday(now), week * 7);
   const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
-  const groups = [...CATEGORIES, { id: '', name: 'No category', ideas: [] }]
-    .map((c) => ({ ...c, items: habits.filter((h) => (CATEGORIES.some((x) => x.id === h.cat) ? h.cat : '') === c.id) }))
+  const groups = [...categories, { id: '', name: 'No category' }]
+    .map((c) => ({ ...c, items: habits.filter((h) => (categories.some((x) => x.id === h.cat) ? h.cat : '') === c.id) }))
     .filter((g) => g.id || g.items.length);
 
   const create = (d: Omit<Draft, 'id'>) =>
     send({ type: 'save', habit: { ...d, id: crypto.randomUUID(), created: Date.now() } });
 
-  function save(d: Draft) {
+  function save(draft: Draft, newCategory: string) {
+    let d = draft;
+    if (newCategory) {
+      let cat = findCategory(categories, newCategory);
+      if (!cat) {
+        cat = { id: crypto.randomUUID(), name: newCategory };
+        send({ type: 'category', category: cat });
+      }
+      d = { ...draft, cat: cat.id };
+    }
     const old = habits.find((h) => h.id === d.id);
     if (old) send({ type: 'save', habit: { id: old.id, created: old.created, name: d.name, goal: d.goal, cat: d.cat } });
     else create({ name: d.name, goal: d.goal, cat: d.cat });
@@ -148,7 +161,7 @@ export function Tracker({ demo, name }: { demo: boolean; name: string }) {
             <button aria-label="Next week" disabled={week === 0} onClick={() => setWeek(week + 1)}>→</button>
           </div>
 
-          {!habits.length ? (
+          {!habits.length && !own.length ? (
             <div className="empty">
               <h3>Pick a first habit and cross off today</h3>
               <p>Start with one of these, or add your own.</p>
@@ -173,7 +186,10 @@ export function Tracker({ demo, name }: { demo: boolean; name: string }) {
                 <div key={g.id}>
                   <div className="cat">
                     <h3>{g.name}{g.items.length > 0 && <span>{g.items.filter((h) => isOn(h, today)).length} of {g.items.length} today</span>}</h3>
-                    {g.id && <button aria-label={`Add habit to ${g.name}`} onClick={() => setDraft({ name: '', goal: 7, cat: g.id })}>Add</button>}
+                    <div className="catacts">
+                      {g.id && !isBuiltIn(g.id) && <button aria-label={`Edit category ${g.name}`} onClick={() => setCategory({ id: g.id, name: g.name })}>Edit</button>}
+                      {g.id && <button aria-label={`Add habit to ${g.name}`} onClick={() => setDraft({ name: '', goal: 7, cat: g.id })}>Add</button>}
+                    </div>
                   </div>
                   {!g.items.length && <p className="none">No habits here yet.</p>}
                   {g.items.map((h) => {
@@ -207,6 +223,7 @@ export function Tracker({ demo, name }: { demo: boolean; name: string }) {
               ))}
             </>
           )}
+          {own.length < MAX_CATEGORIES && <button className="addcat" onClick={() => setCategory({ name: '' })}>Add category</button>}
         </section>
       )}
 
@@ -222,7 +239,12 @@ export function Tracker({ demo, name }: { demo: boolean; name: string }) {
         </footer>
       )}
 
-      {draft && <HabitDialog draft={draft} onSave={save} onDelete={remove} onClose={() => setDraft(null)} />}
+      {draft && <HabitDialog draft={draft} categories={categories} onSave={save} onDelete={remove} onClose={() => setDraft(null)} />}
+      {category && (
+        <CategoryDialog draft={category} categories={categories} onClose={() => setCategory(null)}
+          onSave={(c) => { send({ type: 'category', category: { id: c.id ?? crypto.randomUUID(), name: c.name } }); setCategory(null); }}
+          onDelete={(id) => { send({ type: 'delete-category', id }); setCategory(null); }} />
+      )}
       {deleted && (
         <div className="toast" role="status">
           <span>Habit deleted</span>

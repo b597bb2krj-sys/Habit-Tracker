@@ -44,3 +44,17 @@ test('themes produce CSS variables', () => {
   expect(themeVars(BASE)).toEqual({});
   for (const t of THEMES.slice(1)) expect(JSON.stringify(themeVars(t))).not.toContain('NaN');
 });
+test('people can add, rename and delete their own categories without losing habits', () => {
+  const add: Op = { type: 'category', category: { id: 'c1', name: 'Learning' } };
+  const mark: Op = { type: 'mark', id: 'a', day: '2026-12-29', on: true };
+  const s = applyOps(EMPTY, [add, add, { ...save, habit: { ...save.habit, cat: 'c1' } }, mark, { ...add, category: { id: 'c1', name: 'Study' } }]);
+  expect(s.categories).toEqual([{ id: 'c1', name: 'Study' }]);
+  const after = applyOps(s, [{ type: 'delete-category', id: 'c1' }]);
+  expect(after.categories).toEqual([]);
+  expect(after.habits).toMatchObject([{ cat: '', days: { '2026-12-29': 1 } }]);
+  // Built-in ones stay as they are.
+  expect(applyOps(s, [{ type: 'category', category: { id: 'physical', name: 'x' } }, { type: 'delete-category', id: 'physical' }])).toEqual(s);
+  expect(parseOps([{ type: 'category', category: { id: 'c', name: ' ' } }])).toBeNull();
+  expect(parseOps([{ type: 'category', category: { id: 'c', name: 'x'.repeat(41) } }])).toBeNull();
+  expect(parseState(JSON.parse(JSON.stringify(s)))).toEqual(s);
+});
