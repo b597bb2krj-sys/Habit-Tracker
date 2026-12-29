@@ -1,10 +1,10 @@
 'use client';
 import Link from 'next/link';
-import { signIn, signOut } from 'next-auth/react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CATEGORIES, type Habit, type Theme } from '@/lib/habits';
 import { addDays, count, dayKey, isOn, monday, streaks } from '@/lib/stats';
 import { BASE, themeVars } from '@/lib/theme';
+import { account, forget } from './account';
 import { Cross } from './Cross';
 import { HabitDialog, type Draft } from './HabitDialog';
 import { ThemePanel } from './ThemePanel';
@@ -64,7 +64,7 @@ function Details({ h, now, onEdit }: { h: Habit; now: Date; onEdit: () => void }
 }
 
 export function Tracker({ demo, name }: { demo: boolean; name: string }) {
-  const { state, problem, unsaved, send } = useHabits(demo);
+  const { state, problem, unsaved, send } = useHabits(demo, name);
   const now = useToday();
   const [week, setWeek] = useState(0);
   const [open, setOpen] = useState<string | null>(null);
@@ -102,9 +102,12 @@ export function Tracker({ demo, name }: { demo: boolean; name: string }) {
     clearTimeout(undoTimer.current);
     undoTimer.current = setTimeout(() => setDeleted(null), 8000);
   }
-  function leave() {
-    try { localStorage.removeItem(THEME_KEY); } catch {}
-    signOut({ callbackUrl: '/' });
+  const [leaving, setLeaving] = useState('');
+  async function leave() {
+    const { error } = await account('logout');
+    if (error) return setLeaving(error);
+    forget();
+    location.assign('/');
   }
 
   return (
@@ -123,10 +126,10 @@ export function Tracker({ demo, name }: { demo: boolean; name: string }) {
       </header>
 
       {demo && <p className="note">Demo: there&apos;s no sign-in here, and habits stay in this browser only.</p>}
-      {(problem === 'signin' || problem === 'scope') && (
+      {problem === 'signin' && (
         <div className="note" role="alert">
-          <span>{problem === 'signin' ? 'Your sign-in has expired.' : "This app needs permission to save your habits. Leave the Google Drive box ticked when Google asks."}{unsaved && ' Your latest changes are not saved.'}</span>
-          <button onClick={() => signIn('google', { callbackUrl: '/' })}>Sign in again</button>
+          <span>Your sign-in has expired.{unsaved && ' Your latest changes are not saved.'}</span>
+          <button onClick={() => location.assign('/')}>Sign in again</button>
         </div>
       )}
       {problem === 'unavailable' && <p className="note" role="alert">{unsaved ? 'Your latest changes are not saved yet. Still trying, so keep this page open.' : "Your habits can't be reached. Still trying."}</p>}
@@ -209,9 +212,11 @@ export function Tracker({ demo, name }: { demo: boolean; name: string }) {
 
       {habits.length > 0 && <WeeklyCharts habits={groups.flatMap((g) => g.items)} now={now} />}
 
+      {leaving && <p className="note" role="alert">You&apos;re still signed in. {leaving}</p>}
       {!demo && (
         <footer>
-          <span>Signed in as {name}. Only you can see your habits.</span>
+          <span>Signed in as {name}. Other people using the app can&apos;t see your habits.</span>
+          <Link href="/account">Account</Link>
           <Link href="/privacy">Privacy</Link>
           <button onClick={leave}>Sign out</button>
         </footer>

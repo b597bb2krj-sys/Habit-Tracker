@@ -3,11 +3,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { applyOps, EMPTY, parseState, type Op, type State } from '@/lib/habits';
 
 const DEMO_KEY = 'habit-demo';
-export type Problem = 'signin' | 'scope' | 'unavailable' | 'invalid' | null;
+export type Problem = 'signin' | 'unavailable' | 'invalid' | null;
 
-async function request(ops?: Op[]): Promise<{ state?: State; problem: Problem }> {
+async function request(name: string, ops?: Op[]): Promise<{ state?: State; problem: Problem }> {
   try {
-    const res = await fetch('/api/habits', ops && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ops }) });
+    const res = await fetch('/api/habits', {
+      headers: { 'Content-Type': 'application/json', 'X-User': name },
+      ...(ops && { method: 'POST', body: JSON.stringify({ ops }) }),
+    });
     const body = await res.json();
     return res.ok ? { state: body, problem: null } : { problem: body.error ?? 'unavailable' };
   } catch {
@@ -16,7 +19,7 @@ async function request(ops?: Op[]): Promise<{ state?: State; problem: Problem }>
 }
 
 /** Shows each change at once, then saves changes one batch at a time, in order. */
-export function useHabits(demo: boolean) {
+export function useHabits(demo: boolean, name: string) {
   const [saved, setSaved] = useState<State | null>(null);
   const [pending, setPending] = useState<Op[]>([]);
   const [problem, setProblem] = useState<Problem>(null);
@@ -33,7 +36,7 @@ export function useHabits(demo: boolean) {
     let next: Problem = null;
     do {
       const batch = queue.current.slice(0, 500);
-      const { state, problem } = await request(batch.length ? batch : undefined);
+      const { state, problem } = await request(name, batch.length ? batch : undefined);
       next = problem;
       if (state || problem === 'invalid') {
         // A rejected batch would be rejected again, so drop it.
@@ -45,7 +48,7 @@ export function useHabits(demo: boolean) {
     setProblem(next);
     busy.current = false;
     if (next === 'unavailable') retry.current = setTimeout(sync, 5000);
-  }, []);
+  }, [name]);
 
   useEffect(() => {
     if (demo) {

@@ -70,3 +70,8 @@ footer{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;margin-top:16
 .signin,.prose{color:var(--pi)}.signin{min-height:100dvh;display:flex;flex-direction:column;justify-content:center;align-items:start;gap:14px;padding-bottom:16vh}
 .signin h1{font-size:clamp(44px,11vw,104px);line-height:.95;max-width:9em}.signin .main{font-size:18px;min-height:56px;padding:0 28px;margin-top:10px}.signin p{font-size:19px;margin:0}.signin .small{font-size:15px;max-width:34em}
 .prose{max-width:680px}.prose p{margin-top:18px}
+.signin form{width:min(440px,100%);margin-top:10px}.signin form .main,.account .main{background:var(--ink);color:var(--sheet)}.signin form,.account form{color:var(--ink)}.signin form .small{margin-bottom:6px;color:var(--soft)}
+.links{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}.links button{border-color:var(--pi)}
+.code{font-weight:800;font-size:clamp(20px,5.5vw,30px)!important;letter-spacing:.04em;background:var(--sheet);color:var(--ink);padding:16px 20px;border-radius:14px;user-select:all}
+.error{color:var(--red);font-weight:650;margin:0 0 14px!important;font-size:16px!important}
+.account form{margin-top:24px}.account h2{margin:0 0 12px;font-size:22px}.account form p{margin:0 0 14px}.danger{border-color:var(--red);color:var(--red)}

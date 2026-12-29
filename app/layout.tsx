@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 
 export const metadata: Metadata = {
   title: 'Habit tracker',
-  description: 'Cross off your habits each day and keep the streak going. Your habits are private to you.',
+  description: "Cross off your habits each day and keep the streak going. Other people using the app can't see your habits.",
 };
 
 export default function Layout({ children }: { children: ReactNode }) {

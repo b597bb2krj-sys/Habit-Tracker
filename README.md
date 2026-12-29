@@ -1,37 +1,29 @@
 # Habit tracker
 
-Cross off habits each day, keep streaks, see weekly charts, pick your own colours.
-Next.js on Vercel, with Google sign-in and no database.
+Cross off habits each day, keep streaks, see weekly charts, pick your own colours. Next.js on Vercel, with usernames and passwords, and a Postgres database.
 
-## Where habits are stored
+## Who can see what
 
-Each person's habits are saved in a hidden app folder in **their own Google Drive** (`drive.appdata`).
-The app can't see their other files, and nobody else who uses the app can see their habits.
+Each person can only reach their own habits. Whoever can open the Vercel project or its database could technically see everyone's habits, so tell the people you invite. Passwords and recovery codes are stored only as hashes.
 
 ## First-time setup
 
-**1. Vercel.** Import this GitHub repository at vercel.com/new. Note the production address, e.g. `https://your-app.vercel.app`.
-Until step 3 is done it shows "Sign-in isn't set up yet".
+1. **Import.** Import this GitHub repository at [vercel.com/new](https://vercel.com/new). Until step 4 is done it shows "Sign-in isn't set up yet".
+2. **Database.** In the Vercel project, open **Storage**, create a **Neon** Postgres database on the free plan, and connect it to the project for **Production**. Vercel adds `DATABASE_URL` itself. The app creates its own tables.
+3. **Invite code.** Under **Settings > Environment Variables**, add `INVITE_CODE` for **Production**: a long random phrase that new people must enter to join. Don't commit it to this repository, which is public.
+4. **Redeploy**, create your own account, then share the address and the invite code with family and friends.
 
-**2. Google Cloud** (console.cloud.google.com)
+Changing `INVITE_CODE` and redeploying stops new sign-ups with the old one. Existing accounts keep working.
 
-1. Create a project and enable the **Google Drive API**.
-2. Under **Google Auth Platform**, set the app name, support email and audience **External**. Set the home page to your address and the privacy policy to `https://your-app.vercel.app/privacy`.
-3. Under **Data access**, add the scopes `openid`, `email`, `profile` and `https://www.googleapis.com/auth/drive.appdata`.
-4. Under **Clients**, create a **Web application** client with these authorised redirect URIs:
-   - `https://your-app.vercel.app/api/auth/callback/google`
-   - `http://localhost:3000/api/auth/callback/google`
-5. Under **Audience**, choose **Publish app**. While it is in "Testing", only listed test users can sign in and they are signed out every 7 days.
+## Forgotten passwords
 
-**3. Vercel environment variables**, for **Production** only. Then redeploy.
+Everyone gets a recovery code when they join, and can use it under **Forgot password**. If someone has lost both, first make sure it's really them. Then put the live `DATABASE_URL` in `.env.local` and run:
 
-| Name | Value |
-|---|---|
-| `GOOGLE_CLIENT_ID` | from step 2 |
-| `GOOGLE_CLIENT_SECRET` | from step 2 |
-| `NEXTAUTH_SECRET` | output of `openssl rand -base64 32` |
+```sh
+npm run recovery-code -- their-username
+```
 
-Never commit these to the repository.
+Give them the new code privately, and take the live `DATABASE_URL` out of `.env.local` again.
 
 ## Making changes together
 
@@ -77,7 +69,8 @@ Rolling back changes the app, not anyone's habits. To keep that safe, only ever 
 |---|---|
 | `lib/habits.ts` | Data model, and every change that can be made to it |
 | `lib/stats.ts` | Streaks and weekly counts |
-| `lib/drive.ts` | Reads and writes the person's Google Drive |
-| `lib/auth.ts`, `lib/mode.ts` | Google sign-in; live or demo mode |
-| `app/api/habits/route.ts` | The one API the page talks to |
+| `lib/db.ts`, `lib/schema.ts` | Database connection and tables |
+| `lib/auth.ts`, `lib/mode.ts` | Accounts, passwords and sessions; live or demo mode |
+| `app/api/habits/route.ts` | Reads and saves habits |
+| `app/api/account/route.ts` | Joining, signing in and out, passwords, deleting an account |
 | `components/` | The page itself |
