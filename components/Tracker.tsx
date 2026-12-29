@@ -1,0 +1,229 @@
+'use client';
+import Link from 'next/link';
+import { signIn, signOut } from 'next-auth/react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { CATEGORIES, type Habit, type Theme } from '@/lib/habits';
+import { addDays, count, dayKey, isOn, monday, streaks } from '@/lib/stats';
+import { BASE, themeVars } from '@/lib/theme';
+import { Cross } from './Cross';
+import { HabitDialog, type Draft } from './HabitDialog';
+import { ThemePanel } from './ThemePanel';
+import { useHabits } from './useHabits';
+import { WeeklyCharts } from './WeeklyCharts';
+
+const THEME_KEY = 'habit-theme';
+const show = (d: Date, o: Intl.DateTimeFormatOptions) => d.toLocaleDateString(undefined, o);
+const short: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric' };
+const long: Intl.DateTimeFormatOptions = { weekday: 'long', month: 'long', day: 'numeric' };
+const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`;
+
+function useToday() {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const tick = () => setNow((old) => (dayKey(old) === dayKey(new Date()) ? old : new Date()));
+    const t = setInterval(tick, 30_000);
+    document.addEventListener('visibilitychange', tick);
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', tick); };
+  }, []);
+  return now;
+}
+
+/** Applies the theme to the page, and remembers it so the next visit starts in it. */
+function useTheme(theme: Theme | null | undefined) {
+  useLayoutEffect(() => {
+    let t = theme;
+    try {
+      if (t === undefined) t = JSON.parse(localStorage.getItem(THEME_KEY) ?? 'null');
+      else localStorage.setItem(THEME_KEY, JSON.stringify(t));
+    } catch {}
+    const vars = Object.entries(themeVars(t ?? BASE));
+    const { style } = document.documentElement;
+    vars.forEach(([k, v]) => style.setProperty(k, v));
+    return () => vars.forEach(([k]) => style.removeProperty(k));
+  }, [theme]);
+}
+
+function Details({ h, now, onEdit }: { h: Habit; now: Date; onEdit: () => void }) {
+  const { best, unit } = streaks(h, now);
+  const start = addDays(monday(now), -105);
+  return (
+    <div className="more">
+      <div className="heat" role="img" aria-label="Last 16 weeks">
+        {Array.from({ length: 112 }, (_, i) => {
+          const d = addDays(start, i);
+          return <i key={i} className={d > now ? 'f' : isOn(h, dayKey(d)) ? 'x' : ''} />;
+        })}
+      </div>
+      <dl>
+        <div><dt>Best streak</dt><dd>{plural(best, unit)}</dd></div>
+        <div><dt>Last 30 days</dt><dd>{count(h, addDays(now, -29), 30)}</dd></div>
+      </dl>
+      <button onClick={onEdit}>Edit habit</button>
+    </div>
+  );
+}
+
+export function Tracker({ demo, name }: { demo: boolean; name: string }) {
+  const { state, problem, unsaved, send } = useHabits(demo);
+  const now = useToday();
+  const [week, setWeek] = useState(0);
+  const [open, setOpen] = useState<string | null>(null);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [colours, setColours] = useState(false);
+  const [preview, setPreview] = useState<Theme | null>(null);
+  const [deleted, setDeleted] = useState<Habit | null>(null);
+  const undoTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const theme = preview ?? state?.theme;
+  useTheme(theme);
+
+  const habits = state?.habits ?? [];
+  const today = dayKey(now);
+  const start = addDays(monday(now), week * 7);
+  const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
+  const groups = [...CATEGORIES, { id: '', name: 'No category', ideas: [] }]
+    .map((c) => ({ ...c, items: habits.filter((h) => (CATEGORIES.some((x) => x.id === h.cat) ? h.cat : '') === c.id) }))
+    .filter((g) => g.id || g.items.length);
+
+  const create = (d: Omit<Draft, 'id'>) =>
+    send({ type: 'save', habit: { ...d, id: crypto.randomUUID(), created: Date.now() } });
+
+  function save(d: Draft) {
+    const old = habits.find((h) => h.id === d.id);
+    if (old) send({ type: 'save', habit: { id: old.id, created: old.created, name: d.name, goal: d.goal, cat: d.cat } });
+    else create({ name: d.name, goal: d.goal, cat: d.cat });
+    setDraft(null);
+  }
+  function remove(id: string) {
+    const h = habits.find((x) => x.id === id);
+    setDraft(null);
+    if (!h) return;
+    send({ type: 'delete', id });
+    setDeleted(h);
+    clearTimeout(undoTimer.current);
+    undoTimer.current = setTimeout(() => setDeleted(null), 8000);
+  }
+  function leave() {
+    try { localStorage.removeItem(THEME_KEY); } catch {}
+    signOut({ callbackUrl: '/' });
+  }
+
+  return (
+    <main>
+      <header>
+        <div>
+          <h1>Habit tracker</h1>
+          <p>
+            {state ? show(now, long) + (habits.length ? `. ${habits.filter((h) => isOn(h, today)).length} of ${habits.length} done today.` : '') : 'Loading your habits…'}
+          </p>
+        </div>
+        <div className="acts">
+          <button aria-expanded={colours} disabled={!state} onClick={() => setColours(!colours)}>Colours</button>
+          <button className="main" disabled={!state} onClick={() => setDraft({ name: '', goal: 7, cat: 'physical' })}>Add habit</button>
+        </div>
+      </header>
+
+      {demo && <p className="note">Demo: there&apos;s no sign-in here, and habits stay in this browser only.</p>}
+      {(problem === 'signin' || problem === 'scope') && (
+        <div className="note" role="alert">
+          <span>{problem === 'signin' ? 'Your sign-in has expired.' : "This app needs permission to save your habits. Leave the Google Drive box ticked when Google asks."}{unsaved && ' Your latest changes are not saved.'}</span>
+          <button onClick={() => signIn('google', { callbackUrl: '/' })}>Sign in again</button>
+        </div>
+      )}
+      {problem === 'unavailable' && <p className="note" role="alert">{unsaved ? 'Your latest changes are not saved yet. Still trying, so keep this page open.' : "Your habits can't be reached. Still trying."}</p>}
+      {problem === 'invalid' && <p className="note" role="alert">That change couldn&apos;t be saved. Reload the page and try again.</p>}
+
+      {colours && (
+        <ThemePanel theme={theme ?? BASE} onPreview={setPreview} onSave={(t) => { send({ type: 'theme', theme: t }); setPreview(null); }} onDone={() => setColours(false)} />
+      )}
+
+      {state && (
+        <section className="sheet">
+          <div className="nav">
+            <h2>{show(days[0], short)} to {show(days[6], short)}</h2>
+            <button aria-label="Previous week" onClick={() => setWeek(week - 1)}>←</button>
+            <button disabled={week === 0} onClick={() => setWeek(0)}>Today</button>
+            <button aria-label="Next week" disabled={week === 0} onClick={() => setWeek(week + 1)}>→</button>
+          </div>
+
+          {!habits.length ? (
+            <div className="empty">
+              <h3>Pick a first habit and cross off today</h3>
+              <p>Start with one of these, or add your own.</p>
+              {CATEGORIES.map((c) => (
+                <div key={c.id}>
+                  <h4>{c.name}</h4>
+                  <div className="chips">
+                    {c.ideas.map((n) => <button key={n} onClick={() => create({ name: n, goal: 7, cat: c.id })}>{n}</button>)}
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <>
+              <div className="row head">
+                <span />
+                <div className="days">
+                  {days.map((d) => <span key={dayKey(d)} className={dayKey(d) === today ? 'now' : ''}>{show(d, { weekday: 'short' })}<br />{d.getDate()}</span>)}
+                </div>
+              </div>
+              {groups.map((g) => (
+                <div key={g.id}>
+                  <div className="cat">
+                    <h3>{g.name}{g.items.length > 0 && <span>{g.items.filter((h) => isOn(h, today)).length} of {g.items.length} today</span>}</h3>
+                    {g.id && <button aria-label={`Add habit to ${g.name}`} onClick={() => setDraft({ name: '', goal: 7, cat: g.id })}>Add</button>}
+                  </div>
+                  {!g.items.length && <p className="none">No habits here yet.</p>}
+                  {g.items.map((h) => {
+                    const s = streaks(h, now);
+                    return (
+                      <div className="row" key={h.id}>
+                        <button className="name" aria-expanded={open === h.id} onClick={() => setOpen(open === h.id ? null : h.id)}>
+                          <b>{h.name}</b>
+                          <span>
+                            {s.current ? `${s.current}-${s.unit} streak` : 'No streak yet'}
+                            {h.goal < 7 && `, ${count(h, start, 7)} of ${h.goal} ${week ? 'that' : 'this'} week`}
+                          </span>
+                        </button>
+                        <div className="days">
+                          {days.map((d) => {
+                            const k = dayKey(d);
+                            const on = isOn(h, k);
+                            return (
+                              <button key={k} className={k === today ? 'day now' : 'day'} disabled={k > today} aria-pressed={on} aria-label={`${h.name}, ${show(d, long)}`}
+                                onClick={() => send({ type: 'mark', id: h.id, day: k, on: !on })}>
+                                {on && <Cross />}
+                              </button>
+                            );
+                          })}
+                        </div>
+                        {open === h.id && <Details h={h} now={now} onEdit={() => setDraft({ id: h.id, name: h.name, goal: h.goal, cat: h.cat })} />}
+                      </div>
+                    );
+                  })}
+                </div>
+              ))}
+            </>
+          )}
+        </section>
+      )}
+
+      {habits.length > 0 && <WeeklyCharts habits={groups.flatMap((g) => g.items)} now={now} />}
+
+      {!demo && (
+        <footer>
+          <span>Signed in as {name}. Only you can see your habits.</span>
+          <Link href="/privacy">Privacy</Link>
+          <button onClick={leave}>Sign out</button>
+        </footer>
+      )}
+
+      {draft && <HabitDialog draft={draft} onSave={save} onDelete={remove} onClose={() => setDraft(null)} />}
+      {deleted && (
+        <div className="toast" role="status">
+          <span>Habit deleted</span>
+          <button onClick={() => { send({ type: 'save', habit: deleted }); setDeleted(null); }}>Undo</button>
+        </div>
+      )}
+    </main>
+  );
+}

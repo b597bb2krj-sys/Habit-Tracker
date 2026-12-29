@@ -1,0 +1,42 @@
+'use client';
+import { useEffect, useRef } from 'react';
+import type { Theme } from '@/lib/habits';
+import { THEMES } from '@/lib/theme';
+import { Cross } from './Cross';
+
+export function ThemePanel({ theme, onPreview, onSave, onDone }: { theme: Theme; onPreview: (t: Theme) => void; onSave: (t: Theme) => void; onDone: () => void }) {
+  // Dragging in a colour picker fires many events: show each, save the last.
+  const waiting = useRef<Theme | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const save = useRef(onSave);
+  save.current = onSave;
+  const flush = () => {
+    clearTimeout(timer.current);
+    if (waiting.current) save.current(waiting.current);
+    waiting.current = null;
+  };
+  const pick = (t: Theme) => {
+    waiting.current = t;
+    onPreview(t);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(flush, 500);
+  };
+  useEffect(() => flush, []);
+  return (
+    <section className="sheet theme" aria-label="Colours">
+      <h2>Pick your colours</h2>
+      <div className="sw">
+        {THEMES.map(({ name, bg, mark }) => (
+          <button key={name} aria-pressed={bg === theme.bg && mark === theme.mark} onClick={() => pick({ bg, mark })}>
+            <i style={{ background: bg }}><Cross stroke={mark} /></i>{name}
+          </button>
+        ))}
+      </div>
+      <div className="pick">
+        <label>Page<input type="color" value={theme.bg} onChange={(e) => pick({ ...theme, bg: e.target.value })} /></label>
+        <label>Crosses<input type="color" value={theme.mark} onChange={(e) => pick({ ...theme, mark: e.target.value })} /></label>
+        <button onClick={onDone}>Done</button>
+      </div>
+    </section>
+  );
+}

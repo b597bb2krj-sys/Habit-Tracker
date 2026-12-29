@@ -1,0 +1,98 @@
+// The data model. Every change is an "op", applied by the same function in the
+// browser (instantly) and on the server (to the saved file).
+//
+// Rolling back to an old version must never lose data, so only ever ADD
+// optional fields here: older code keeps fields it does not know.
+
+export type Theme = { bg: string; mark: string };
+export type Habit = {
+  id: string;
+  name: string;
+  goal: number; // days a week, 1 to 7
+  cat: string; // a CATEGORIES id, or '' for none
+  created: number;
+  days: Record<string, 1>; // '2026-12-29': 1
+};
+export type State = { version: 1; habits: Habit[]; theme: Theme | null };
+
+export type Op =
+  | { type: 'save'; habit: Omit<Habit, 'days'> & { days?: Habit['days'] } }
+  | { type: 'delete'; id: string }
+  | { type: 'mark'; id: string; day: string; on: boolean }
+  | { type: 'theme'; theme: Theme };
+
+export const CATEGORIES = [
+  { id: 'physical', name: 'Physical exercise', ideas: ['Take a walk', 'Stretch', 'Drink water'] },
+  { id: 'spiritual', name: 'Spiritual', ideas: ['Pray or meditate', 'Read 20 minutes'] },
+  { id: 'connection', name: 'Connection', ideas: ['Call a friend', 'Eat with family'] },
+];
+
+export const EMPTY: State = { version: 1, habits: [], theme: null };
+export const MAX_HABITS = 200;
+
+/** Applying the same op twice gives the same result, so retries are safe. */
+export function applyOp(s: State, op: Op): State {
+  switch (op.type) {
+    case 'save': {
+      const old = s.habits.find((h) => h.id === op.habit.id);
+      if (old) return { ...s, habits: s.habits.map((h) => (h === old ? { ...old, ...op.habit, days: { ...op.habit.days, ...old.days } } : h)) };
+      if (s.habits.length >= MAX_HABITS) return s;
+      return { ...s, habits: [...s.habits, { ...op.habit, days: op.habit.days ?? {} }] };
+    }
+    case 'delete':
+      return { ...s, habits: s.habits.filter((h) => h.id !== op.id) };
+    case 'mark':
+      return {
+        ...s,
+        habits: s.habits.map((h) => {
+          if (h.id !== op.id) return h;
+          const { [op.day]: _, ...days } = h.days;
+          return { ...h, days: op.on ? { ...days, [op.day]: 1 } : days };
+        }),
+      };
+    case 'theme':
+      return { ...s, theme: op.theme };
+  }
+}
+export const applyOps = (s: State, ops: Op[]) => ops.reduce(applyOp, s);
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const ID = /^[\w-]{1,64}$/;
+const HEX = /^#[0-9a-f]{6}$/;
+type Obj = Record<string, unknown>;
+const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
+const isId = (v: unknown): v is string => typeof v === 'string' && ID.test(v) && v !== '__proto__';
+const isDay = (v: unknown): v is string => typeof v === 'string' && DAY.test(v);
+const isTheme = (v: unknown): v is Theme =>
+  isObj(v) && typeof v.bg === 'string' && HEX.test(v.bg) && typeof v.mark === 'string' && HEX.test(v.mark);
+
+function parseOp(o: unknown): Op | null {
+  if (!isObj(o)) return null;
+  if (o.type === 'delete' && isId(o.id)) return { type: 'delete', id: o.id };
+  if (o.type === 'mark' && isId(o.id) && isDay(o.day) && typeof o.on === 'boolean') return { type: 'mark', id: o.id, day: o.day, on: o.on };
+  if (o.type === 'theme' && isTheme(o.theme)) return { type: 'theme', theme: { bg: o.theme.bg, mark: o.theme.mark } };
+  if (o.type === 'save' && isObj(o.habit)) {
+    const { id, name, goal, cat, created, days } = o.habit;
+    if (!isId(id) || typeof name !== 'string' || !name.trim() || name.length > 80) return null;
+    if (typeof goal !== 'number' || !Number.isInteger(goal) || goal < 1 || goal > 7) return null;
+    if (typeof cat !== 'string' || cat.length > 40 || typeof created !== 'number') return null;
+    if (days !== undefined && !(isObj(days) && Object.keys(days).every(isDay))) return null;
+    const habit = { id, name: name.trim(), goal, cat, created };
+    return { type: 'save', habit: days ? { ...habit, days: Object.fromEntries(Object.keys(days).map((d) => [d, 1 as const])) } : habit };
+  }
+  return null;
+}
+
+/** Checks ops from the browser. Returns null if any one of them is malformed. */
+export function parseOps(v: unknown): Op[] | null {
+  if (!Array.isArray(v) || v.length > 500) return null;
+  const ops = v.map(parseOp);
+  return ops.every((o) => o !== null) ? ops : null;
+}
+
+/** Checks a saved file. Throws rather than let a damaged file be overwritten. */
+export function parseState(v: unknown): State {
+  if (!isObj(v) || !Array.isArray(v.habits) || !v.habits.every((h) => isObj(h) && isId(h.id) && typeof h.name === 'string' && isObj(h.days)))
+    throw new Error('The saved habits file is not readable');
+  return { ...v, version: 1, habits: v.habits as Habit[], theme: isTheme(v.theme) ? v.theme : null };
+}
