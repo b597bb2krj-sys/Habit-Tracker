@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import { toCsv } from '@/lib/csv';
-import { allCategories, applyOp, applyOps, EMPTY, parseOps, parseState, type Habit, type Op, type State } from '@/lib/habits';
+import { allCategories, applyOp, applyOps, CATEGORIES, EMPTY, parseOps, parseState, type Habit, type Op, type State } from '@/lib/habits';
+import { looksLikeMedicine } from '@/lib/medicines';
 import { reached } from '@/lib/milestones';
 import { addDays, dayKey, streaks, weekly } from '@/lib/stats';
 import { BASE, THEMES, themeVars } from '@/lib/theme';
@@ -204,4 +205,14 @@ test('the milestone shown survives edits, undo and saving, and bad ones are refu
   expect(applyOps(s, [save]).habits[0].cheered).toEqual(h.cheered);
   expect(parseState(JSON.parse(JSON.stringify(s)))).toEqual(s);
   for (const cheer of [null, { n: -1, unit: 'day', day: '2026-01-07' }, { n: 7, unit: 'year', day: '2026-01-07' }, { n: 7, unit: 'day', day: 'x' }]) expect(parseOps([{ type: 'cheer', id: 'a', cheer }])).toBeNull();
+});
+
+test('names that look like medication are spotted', () => {
+  for (const name of ['Medication', 'Take my meds', 'take MEDICINE', 'Blood pressure tablets', 'Take a tablet', 'The pill', 'Morning dose', 'Paracetamol', 'Co-codamol', 'Atorvastatin 20mg', 'Bisoprolol', 'Omeprazole', 'Amoxicillin', 'Insulin', 'Use inhaler', 'Blue inhaler x2', 'Eye drops', 'Antibiotics', 'Painkillers', 'Vitamin D and metformin', 'HRT'])
+    expect(looksLikeMedicine(name), name).toBe(true);
+});
+test('ordinary habits are left alone', () => {
+  const ideas = CATEGORIES.flatMap((c) => c.ideas);
+  for (const name of [...ideas, 'Physio exercises', 'Physio: knee bends x10', 'Medicine ball slams', 'Meditation', 'Meditate', 'Pilates', 'Change pillowcases', 'Vitamin D', 'Take vitamin tablets', 'Read about medicine', 'Study medicine', 'No tablet after 9pm', 'Less tablet time', 'My daily dose of sunshine', 'A morning dose of fresh air', "Pick up Mum's prescription", 'Go to a concert', 'April walk', 'Mediterranean dinner', 'Ice bath', 'Injury exercises', 'Stay sober', 'Practise the violin'])
+    expect(looksLikeMedicine(name), name).toBe(false);
 });

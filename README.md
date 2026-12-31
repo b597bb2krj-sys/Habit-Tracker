@@ -112,6 +112,7 @@ Rolling back changes the app, not anyone's habits. To keep that safe, only ever 
 | `components/Reorder.tsx` | Moving habits and categories up and down |
 | `components/PauseDialog.tsx` | Pausing a habit. The streak rules are in `lib/stats.ts` |
 | `lib/stats.ts` | Streaks and weekly counts |
+| `lib/medicines.ts` | Spots habit names that look like medication, for the note in the Add habit box |
 | `lib/milestones.ts` | The streak milestones, their messages, and when to show them |
 | `lib/db.ts`, `lib/schema.ts`, `lib/tables.mjs` | Database connection and tables |
 | `lib/backup.ts`, `lib/backup-file.mjs`, `app/api/backup/route.ts` | The daily backup |

@@ -93,3 +93,5 @@ footer{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;margin-top:16
 .cheer strong{font-size:64px;font-weight:800;line-height:.9;letter-spacing:-.03em}.cheer div{flex:1;min-width:0;overflow-wrap:anywhere}.cheer h2{margin:0;font-size:20px;line-height:1.2}.cheer p{margin:2px 0 0;font-size:15px;line-height:1.35}.cheer button{flex:none;border-color:currentColor}
 @media(max-width:480px){.cheer{gap:12px;padding:14px}.cheer strong{font-size:44px}}
 @media(prefers-reduced-motion:no-preference){.cheer{animation:rise .35s cubic-bezier(.2,1.4,.4,1)}}@keyframes rise{from{transform:translateY(24px) scale(.95);opacity:0}}
+dialog form>p.under{margin:-8px 0 14px}
+.warn{border:2px solid var(--red);border-radius:10px;padding:14px 16px;margin-bottom:16px}.warn h3{margin:0;font-size:18px}.warn p{margin:6px 0 0;font-size:15px;line-height:1.4}
