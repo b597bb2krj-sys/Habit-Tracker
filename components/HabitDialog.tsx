@@ -49,7 +49,7 @@ export function HabitDialog({ draft, categories, onSave, onDelete, onClose }: { 
           </select>
         </label>
         {fresh !== null && <label>New category name<input name="new-category" autoFocus required maxLength={MAX_CATEGORY_NAME} autoComplete="off" placeholder="Learning" value={fresh} onChange={(e) => { setFresh(e.target.value); setWarned(false); }} /></label>}
-        <label>How often
+        <label>Your goal: how often?
           <select name="goal" value={d.goal} onChange={(e) => setD({ ...d, goal: +e.target.value })}>
             {GOALS.map((g, i) => <option key={g} value={i + 1}>{g}</option>).reverse()}
           </select>
