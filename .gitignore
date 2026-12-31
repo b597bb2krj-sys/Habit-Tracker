@@ -5,3 +5,8 @@ node_modules
 !.env.example
 next-env.d.ts
 *.tsbuildinfo
+
+# Backups hold private data and must never be committed.
+/backups/
+*backup*.json
+20??-??-??T*.json

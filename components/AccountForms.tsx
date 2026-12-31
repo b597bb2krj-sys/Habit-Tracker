@@ -35,7 +35,7 @@ export function AccountForms() {
       </form>
       <form className="sheet" onSubmit={(e) => submit(e, 'delete')}>
         <h2>Delete account</h2>
-        <p>This deletes your account and all your habits and history. It can&apos;t be undone.</p>
+        <p>This deletes your account and all your habits and history. It can&apos;t be undone. Private backup copies are normally removed within 30 days.</p>
         {error.at === 'delete' && error.text && <p className="error" role="alert">{error.text}</p>}
         <label>Current password<input name="password" type="password" required maxLength={200} autoComplete="current-password" /></label>
         <button className="danger" disabled={busy}>Delete my account</button>
