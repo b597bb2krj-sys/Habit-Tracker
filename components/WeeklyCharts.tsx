@@ -1,13 +1,23 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { Habit } from '@/lib/habits';
-import { addDays, weekly } from '@/lib/stats';
+import { addDays, hasPattern, lately, monday, weekly, weeksSoFar } from '@/lib/stats';
 
-const RANGES = [8, 12, 26];
+const USUAL = 12; // weeks shown at first
+const MOST = 52;
 const md = (d: Date) => d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 
-function Chart({ h, now, weeks }: { h: Habit; now: Date; weeks: number }) {
-  const { starts, counts, paused, average } = weekly(h, now, weeks);
+function inWords(h: Habit, now: Date) {
+  const { done, of, paused } = lately(h, now);
+  const [unit, start] = h.goal === 7 ? ['day', 'Done on'] : ['week', 'You met your goal in'];
+  if (!of) return `Paused for the last ${h.goal === 7 ? '28 days' : '4 weeks'}.`;
+  const units = of === 1 ? unit : `${unit}s`;
+  return paused ? `${start} ${done} of ${of} ${units}, not counting your pause.` : `${start} ${done} of the last ${of} ${units}.`;
+}
+
+function Chart({ h, now, max }: { h: Habit; now: Date; max: number }) {
+  const { starts, counts, paused } = weekly(h, now, max);
+  const weeks = starts.length;
   const last = weeks - 1;
   const [at, setAt] = useState<number | null>(null);
   const tip = at !== null && at <= last ? at : null;
@@ -15,8 +25,9 @@ function Chart({ h, now, weeks }: { h: Habit; now: Date; weeks: number }) {
     <figure>
       <figcaption>
         <b>{h.name}</b>
-        <span>{average !== null && `Average ${average.toLocaleString(undefined, { maximumFractionDigits: 1 })} a week, `}{counts[last]} so far this week</span>
+        <span>{inWords(h, now)}</span>
       </figcaption>
+      <div style={{ maxWidth: Math.max(4, weeks) * 48 + 76 }}>
       <div className="plot" tabIndex={0} role="group" aria-label={`${h.name}, times per week. Use the left and right arrow keys to read each week.`}
         onPointerLeave={(e) => e.pointerType === 'mouse' && setAt(null)} onBlur={() => setAt(null)}
         onKeyDown={(e) => {
@@ -41,33 +52,39 @@ function Chart({ h, now, weeks }: { h: Habit; now: Date; weeks: number }) {
         )}
       </div>
       <div className="xs"><span>{md(starts[0])}</span><span>This week</span></div>
+      </div>
     </figure>
   );
 }
 
 export function WeeklyCharts({ habits, now }: { habits: Habit[]; now: Date }) {
-  const [weeks, setWeeks] = useState(12);
-  useEffect(() => {
-    try { const n = Number(localStorage.getItem('habit-weeks')); if (RANGES.includes(n)) setWeeks(n); } catch {}
-  }, []);
-  const choose = (n: number) => { setWeeks(n); try { localStorage.setItem('habit-weeks', String(n)); } catch {} };
-  const data = habits.map((h) => weekly(h, now, weeks));
+  const [all, setAll] = useState(false);
+  const ready = habits.filter((h) => hasPattern(h, now));
+  if (!ready.length) return null;
+  const longest = Math.min(MOST, Math.max(...ready.map((h) => weeksSoFar(h, now))));
+  const max = all ? MOST : USUAL;
+  const data = ready.map((h) => weekly(h, now, max));
+  const rows = Math.min(max, longest);
   return (
     <section className="sheet charts" aria-labelledby="charts-title">
-      <div className="nav rng">
-        <h2 id="charts-title">Times per week</h2>
-        {RANGES.map((n) => <button key={n} aria-pressed={n === weeks} aria-label={`Last ${n} weeks`} onClick={() => choose(n)}>{n}</button>)}
-        <span>weeks</span>
-      </div>
-      {data.some((d) => d.paused.some(Boolean)) && <p className="key"><i /> Striped weeks had paused days. They&apos;re left out of the average.</p>}
-      <div className="grid">{habits.map((h) => <Chart key={h.id} h={h} now={now} weeks={weeks} />)}</div>
+      <h2 id="charts-title">How your weeks are going</h2>
+      <p className="hint">Each bar is one week. The taller it is, the more days you did. The paler one is this week so far.</p>
+      {data.some((d) => d.paused.some(Boolean)) && <p className="key"><i /> Striped weeks had paused days.</p>}
+      <div className="grid">{ready.map((h) => <Chart key={h.id} h={h} now={now} max={max} />)}</div>
+      {ready.length < habits.length && <p className="later">Newer habits appear here after two full weeks, Monday to Sunday.</p>}
+      {longest > USUAL && <button className="older" onClick={() => setAll(!all)}>{all ? 'Show recent weeks only' : 'Show older weeks'}</button>}
       <details>
         <summary>Show as a table</summary>
         <div className="tbl">
           <table>
-            <thead><tr><th>Week of</th>{habits.map((h) => <th key={h.id}>{h.name}</th>)}</tr></thead>
+            <thead><tr><th>Week of</th>{ready.map((h) => <th key={h.id}>{h.name}</th>)}</tr></thead>
             <tbody>
-              {data[0].starts.map((w, i) => <tr key={i}><td>{md(w)}</td>{data.map((d, j) => <td key={j}>{d.counts[i]}{d.paused[i] > 0 && ' (paused)'}</td>)}</tr>).reverse()}
+              {Array.from({ length: rows }, (_, ago) => (
+                <tr key={ago}>
+                  <td>{md(addDays(monday(now), -7 * ago))}</td>
+                  {data.map((d, j) => { const i = d.starts.length - 1 - ago; return <td key={j}>{i < 0 ? '–' : d.counts[i]}{d.paused[i] > 0 && ' (paused)'}</td>; })}
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>

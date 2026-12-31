@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { allCategories, applyOp, CATEGORIES, findCategory, isBuiltIn, MAX_CATEGORIES, type Cheer, type Habit, type Op, type Pause, type Theme } from '@/lib/habits';
 import { reached } from '@/lib/milestones';
-import { addDays, count, dayKey, isOn, monday, pauseOn, streaks } from '@/lib/stats';
+import { addDays, count, dayKey, hasPattern, isOn, monday, pauseOn, startDay, streaks, weeksSoFar } from '@/lib/stats';
 import { BASE, themeVars } from '@/lib/theme';
 import { account, forget } from './account';
 import { CategoryDialog, type CategoryDraft } from './CategoryDialog';
@@ -55,15 +55,17 @@ const showDay = (k: string) => {
 
 function Details({ h, now, onEdit, onPause, onRestart }: { h: Habit; now: Date; onEdit: () => void; onPause: (p?: Pause) => void; onRestart: () => void }) {
   const { best, unit } = streaks(h, now);
-  const start = addDays(monday(now), -105);
+  const weeks = Math.min(16, weeksSoFar(h, now));
+  const start = addDays(monday(now), -7 * (weeks - 1));
+  const from = startDay(h);
   return (
     <div className="more">
-      <div className="heat" role="img" aria-label="Last 16 weeks">
-        {Array.from({ length: 112 }, (_, i) => {
+      {hasPattern(h, now) && <div className="heat" role="img" aria-label={weeks === 1 ? 'This week' : `Last ${weeks} weeks`}>
+        {Array.from({ length: weeks * 7 }, (_, i) => {
           const d = addDays(start, i);
-          return <i key={i} className={d > now ? 'f' : isOn(h, dayKey(d)) ? 'x' : pauseOn(h, dayKey(d)) ? 'p' : ''} />;
+          return <i key={i} className={d > now || d < from ? 'f' : isOn(h, dayKey(d)) ? 'x' : pauseOn(h, dayKey(d)) ? 'p' : ''} />;
         })}
-      </div>
+      </div>}
       <dl>
         <div><dt>Best streak</dt><dd>{plural(best, unit)}</dd></div>
         <div><dt>Last 30 days</dt><dd>{count(h, addDays(now, -29), 30)}</dd></div>

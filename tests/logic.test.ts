@@ -3,7 +3,7 @@ import { toCsv } from '@/lib/csv';
 import { allCategories, applyOp, applyOps, CATEGORIES, EMPTY, parseOps, parseState, type Habit, type Op, type State } from '@/lib/habits';
 import { looksLikeMedicine } from '@/lib/medicines';
 import { reached } from '@/lib/milestones';
-import { addDays, dayKey, streaks, weekly } from '@/lib/stats';
+import { addDays, dayKey, hasPattern, lately, startDay, streaks, weekly, weeksSoFar } from '@/lib/stats';
 import { BASE, THEMES, themeVars } from '@/lib/theme';
 
 const now = new Date(2026, 11, 29, 12); // a Tuesday
@@ -20,11 +20,6 @@ test('a missed day resets the streak but keeps the best one', () => {
 });
 test('weekly goals count weeks that met the goal', () => {
   expect(streaks(habit(2, ['2026-12-15', '2026-12-16', '2026-12-22', '2026-12-27']), now)).toEqual({ current: 2, best: 2, unit: 'week', since: '2026-12-14' });
-});
-test('weekly counts end with this week, which the average leaves out', () => {
-  const w = weekly(habit(7, ['2026-12-21', '2026-12-22', '2026-12-28']), now, 8);
-  expect(w.counts.slice(-2)).toEqual([2, 1]);
-  expect(w.average).toBe(0.5); // 2 days over the 4 finished weeks since 30 Nov
 });
 test('ops can be repeated safely, and editing a habit keeps its history', () => {
   const mark: Op = { type: 'mark', id: 'a', day: '2026-12-29', on: true };
@@ -103,12 +98,6 @@ test('a week with paused days never breaks a weekly streak, and counts only if t
   expect(streaks(habit(2, days), now)).toMatchObject({ current: 1, best: 1 });
   expect(streaks(paused(habit(2, days), { from: '2026-12-16', to: '2026-12-17' }), now)).toMatchObject({ current: 2, best: 2 });
   expect(streaks(paused(habit(2, [...days, '2026-12-15']), { from: '2026-12-16', to: '2026-12-17' }), now)).toMatchObject({ current: 3, best: 3 });
-});
-test('charts keep what was done, and the average leaves out weeks with paused days', () => {
-  const h = habit(7, ['2026-12-01', '2026-12-02', '2026-12-08', '2026-12-15', '2026-12-16', '2026-12-22']);
-  expect(weekly(h, now, 5)).toMatchObject({ counts: [2, 1, 2, 1, 0], paused: [0, 0, 0, 0, 0], average: 1.5 });
-  expect(weekly(paused(h, { from: '2026-12-09', to: '2026-12-14' }), now, 5)).toMatchObject({ counts: [2, 1, 2, 1, 0], paused: [0, 5, 1, 0, 0], average: 1.5 });
-  expect(weekly(paused(h, { from: '2026-11-01' }), now, 5).average).toBeNull();
 });
 test('pausing is safe to repeat, never touches crossed-off days, and survives edits and undo', () => {
   const pause: Op = { type: 'pause', id: 'a', pause: { from: '2026-12-20' } };
@@ -215,4 +204,43 @@ test('ordinary habits are left alone', () => {
   const ideas = CATEGORIES.flatMap((c) => c.ideas);
   for (const name of [...ideas, 'Physio exercises', 'Physio: knee bends x10', 'Medicine ball slams', 'Meditation', 'Meditate', 'Pilates', 'Change pillowcases', 'Vitamin D', 'Take vitamin tablets', 'Read about medicine', 'Study medicine', 'No tablet after 9pm', 'Less tablet time', 'My daily dose of sunshine', 'A morning dose of fresh air', "Pick up Mum's prescription", 'Go to a concert', 'April walk', 'Mediterranean dinner', 'Ice bath', 'Injury exercises', 'Stay sober', 'Practise the violin'])
     expect(looksLikeMedicine(name), name).toBe(false);
+});
+
+const since = (h: Habit, y: number, m: number, d: number): Habit => ({ ...h, created: new Date(y, m - 1, d, 15).getTime() });
+test('charts begin in the week a habit started, and end with this week', () => {
+  const fresh = since(habit(7, ['2026-12-29']), 2026, 12, 29);
+  expect(weekly(fresh, now, 12).counts).toEqual([1]);
+  // Days crossed off from before it was added count as its start.
+  const filled = since(habit(7, ['2026-12-15', '2026-12-16', '2026-12-28']), 2026, 12, 29);
+  expect(dayKey(startDay(filled))).toBe('2026-12-15');
+  expect(weekly(filled, now, 12)).toMatchObject({ counts: [2, 0, 1], paused: [0, 0, 0] });
+  expect(weekly(paused(filled, { from: '2026-12-20', to: '2026-12-22' }), now, 12).paused).toEqual([1, 2, 0]);
+  const old = since(habit(7, []), 2026, 1, 1);
+  expect(weekly(old, now, 12).counts).toHaveLength(12);
+  expect(weeksSoFar(old, now)).toBe(53); // across both clock changes
+});
+test('charts wait for two whole weeks', () => {
+  const started = (d: number) => since(habit(7, []), 2026, 12, d);
+  const ready = (h: Habit, y: number, m: number, d: number) => hasPattern(h, new Date(y, m - 1, d, 9));
+  expect(ready(started(14), 2026, 12, 27)).toBe(false); // Monday start
+  expect(ready(started(14), 2026, 12, 28)).toBe(true);
+  expect(ready(started(17), 2026, 12, 28)).toBe(false); // Thursday start: the part week doesn't count
+  expect(ready(started(17), 2027, 1, 4)).toBe(true);
+});
+test('daily habits are summed up by days', () => {
+  const run = (a: string, n: number) => from(a, n).map(([d]) => d);
+  expect(lately(since(habit(7, run('2026-12-01', 28)), 2026, 12, 1), now)).toEqual({ done: 28, of: 28, paused: false });
+  expect(lately(since(habit(7, run('2026-12-01', 29)), 2026, 12, 1), now)).toEqual({ done: 28, of: 28, paused: false });
+  // From its start, however recent. Today isn't a miss until it's over.
+  expect(lately(since(habit(7, run('2026-12-20', 5)), 2026, 12, 20), now)).toEqual({ done: 5, of: 9, paused: false });
+  expect(lately(paused(since(habit(7, run('2026-12-20', 5)), 2026, 12, 20), { from: '2026-12-25', to: '2026-12-28' }), now)).toEqual({ done: 5, of: 5, paused: true });
+  expect(lately(paused(since(habit(7, []), 2026, 11, 1), { from: '2026-11-01' }), now).of).toBe(0);
+});
+test('weekly habits are summed up by weeks that met the goal', () => {
+  const days = ['2026-12-02', '2026-12-03', '2026-12-08', '2026-12-15', '2026-12-16', '2026-12-22', '2026-12-28'];
+  expect(lately(since(habit(2, days), 2026, 10, 1), now)).toEqual({ done: 2, of: 4, paused: false });
+  expect(lately(paused(since(habit(2, days), 2026, 10, 1), { from: '2026-12-09', to: '2026-12-10' }), now)).toEqual({ done: 2, of: 3, paused: true });
+  // A part first week counts only if it met the goal.
+  expect(lately(since(habit(2, days.slice(3)), 2026, 12, 10), now)).toEqual({ done: 1, of: 2, paused: false });
+  expect(lately(since(habit(2, ['2026-12-10', '2026-12-12', ...days.slice(3)]), 2026, 12, 10), now)).toEqual({ done: 2, of: 3, paused: false });
 });

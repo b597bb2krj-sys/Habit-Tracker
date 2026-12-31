@@ -23,6 +23,10 @@ export const pauseOn = (h: Habit, k: string) => h.pauses?.find((p) => p.from <= 
 /** How many of the seven days from `start` are paused. */
 export const pausedDays = (h: Habit, start: Date) => (h.pauses?.length ? Array.from({ length: 7 }, (_, i) => dayKey(addDays(start, i))).filter((k) => pauseOn(h, k)).length : 0);
 
+const counts = (h: Habit, k: string) => isOn(h, k) && !pauseOn(h, k);
+/** Whether the days that weren't paused met the goal, in the week from Monday `w`. */
+const metGoal = (h: Habit, w: Date) => [0, 1, 2, 3, 4, 5, 6].filter((i) => counts(h, dayKey(addDays(w, i)))).length >= h.goal;
+
 /**
  * Daily habits count days in a row; the rest count weeks in a row that met the goal.
  * Paused days are skipped: they neither add to a streak nor break it. A week with
@@ -33,14 +37,13 @@ export function streaks(h: Habit, now: Date) {
   const daily = h.goal === 7;
   const unit: 'day' | 'week' = daily ? 'day' : 'week';
   const first = firstDay(h);
-  const counts = (d: Date) => isOn(h, dayKey(d)) && !pauseOn(h, dayKey(d));
   let run = 0;
   let since = ''; // the first day, or the Monday of the first week, of the current streak
   let best = 0;
   if (first) {
     const end = daily ? addDays(now, 0) : monday(now);
     for (let t = daily ? parseDay(first) : monday(parseDay(first)); t <= end; t = addDays(t, daily ? 1 : 7)) {
-      const met = daily ? counts(t) : [0, 1, 2, 3, 4, 5, 6].filter((i) => counts(addDays(t, i))).length >= h.goal;
+      const met = daily ? counts(h, dayKey(t)) : metGoal(h, t);
       const paused = daily ? pauseOn(h, dayKey(t)) : pausedDays(h, t);
       if (met) {
         if (!run) since = dayKey(t);
@@ -54,15 +57,55 @@ export function streaks(h: Habit, now: Date) {
   return { current: run, best, unit, since } as const;
 }
 
-/** Times per week for the last `weeks` weeks, the last one being this week so far. */
-export function weekly(h: Habit, now: Date, weeks: number) {
-  const starts = Array.from({ length: weeks }, (_, i) => addDays(monday(now), (i - weeks + 1) * 7));
-  const counts = starts.map((w) => count(h, w, 7));
-  const paused = starts.map((w) => pausedDays(h, w));
-  // The average covers finished weeks only, from the habit's first week on, leaving out weeks with paused days.
+/** The day a habit was added, or the first day crossed off if that's earlier. */
+export function startDay(h: Habit) {
   const first = firstDay(h);
-  const created = monday(new Date(h.created));
-  const from = first && monday(parseDay(first)) < created ? monday(parseDay(first)) : created;
-  const full = counts.filter((_, i) => i < weeks - 1 && starts[i] >= from && !paused[i]);
-  return { starts, counts, paused, average: full.length ? full.reduce((a, b) => a + b, 0) / full.length : null };
+  const created = addDays(new Date(h.created), 0);
+  return first && parseDay(first) < created ? parseDay(first) : created;
+}
+/** How many weeks the habit has been going, counting its first week and this one. */
+export const weeksSoFar = (h: Habit, now: Date) => Math.max(1, Math.round((+monday(now) - +monday(startDay(h))) / 6048e5) + 1);
+/** The Monday of its first whole week. */
+const firstWhole = (h: Habit) => monday(addDays(startDay(h), 6));
+/** There's no pattern to show until two whole weeks are finished. */
+export const hasPattern = (h: Habit, now: Date) => monday(now) >= addDays(firstWhole(h), 14);
+
+/** Times per week since the habit's first week, for at most `max` weeks. The last one is this week so far. */
+export function weekly(h: Habit, now: Date, max: number) {
+  const weeks = Math.min(max, weeksSoFar(h, now));
+  const starts = Array.from({ length: weeks }, (_, i) => addDays(monday(now), (i - weeks + 1) * 7));
+  return { starts, counts: starts.map((w) => count(h, w, 7)), paused: starts.map((w) => pausedDays(h, w)) };
+}
+
+/**
+ * How a habit has gone lately: `done` of `of`. Daily habits look at the last 28 days, and
+ * the rest at the last 4 finished weeks, both from the habit's start at the earliest.
+ * Paused days are left out. So are weeks with paused days, and a part first week, unless
+ * they met the goal anyway. Today counts only once it's done.
+ */
+export function lately(h: Habit, now: Date) {
+  let done = 0;
+  let of = 0;
+  let paused = false;
+  if (h.goal === 7) {
+    const end = isOn(h, dayKey(now)) ? 0 : -1;
+    for (let i = 0; i < 28; i++) {
+      const d = addDays(now, end - i);
+      if (d < startDay(h)) break;
+      if (pauseOn(h, dayKey(d))) { paused = true; continue; }
+      of++;
+      if (isOn(h, dayKey(d))) done++;
+    }
+  } else {
+    for (let i = 1; i <= 4; i++) {
+      const w = addDays(monday(now), -7 * i);
+      if (w < monday(startDay(h))) break;
+      const met = metGoal(h, w);
+      if (!met && pausedDays(h, w)) { paused = true; continue; }
+      if (!met && w < firstWhole(h)) continue;
+      of++;
+      if (met) done++;
+    }
+  }
+  return { done, of, paused };
 }

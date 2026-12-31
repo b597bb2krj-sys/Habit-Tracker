@@ -40,9 +40,9 @@ dialog .main{background:var(--ink);color:var(--sheet)}
 .heat i{background:var(--cell);border-radius:2px}.heat i.x{background:var(--mark)}.heat i.f{visibility:hidden}
 .empty{padding:28px 0 12px;border-top:2px solid var(--cell)}.empty h3{margin:0;font-size:24px;line-height:1.15}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
-.charts{margin-top:16px}.rng [aria-pressed=true]{background:var(--ink);color:var(--sheet)}
+.charts{margin-top:16px}.charts h2{margin:0 0 4px}.older{margin-top:24px}.later{margin:20px 0 0;color:var(--soft)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,380px),1fr));gap:28px 40px;margin-top:20px}
-figure{margin:0}figcaption b{display:block;font-size:18px;line-height:1.25;overflow-wrap:anywhere}figcaption span,.xs,.ys,.goal span,.tbl{font-size:14px;color:var(--soft)}
+figure{margin:0}figcaption b{display:block;font-size:18px;line-height:1.25;overflow-wrap:anywhere}figcaption span{display:block;margin-top:2px;font-size:16px}.xs,.ys,.goal span,.tbl{font-size:14px;color:var(--soft)}
 .plot{position:relative;height:112px;margin:16px 56px 0 20px;border-bottom:1px solid var(--soft);display:flex}
 .plot::before{content:"";position:absolute;inset:0 0 auto;border-top:1px solid var(--cell)}
 .ys{position:absolute;inset-inline-start:-20px;line-height:1}.ys.t{top:-7px}.ys.b{bottom:-7px}
