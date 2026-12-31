@@ -77,3 +77,9 @@ footer{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;margin-top:16
 .account form{margin-top:24px}.account h2{margin:0 0 12px;font-size:22px}.account form p{margin:0 0 14px}.danger{border-color:var(--red);color:var(--red)}
 .catacts{display:flex;gap:8px;flex:none}.cat h3{overflow-wrap:anywhere}.addcat{margin-top:22px}
 .account section{color:var(--ink);margin-top:24px}.account section p{margin:0 0 14px}.account section .after{margin:14px 0 0!important}
+.day.paused,.heat i.p,.bar.paused,.key i{background:repeating-linear-gradient(135deg,var(--cell) 0 4px,transparent 4px 8px)}
+.day.paused{opacity:1;border-style:dashed;border-color:var(--cell)}.day.paused.now{border-color:var(--ink)}.day.paused svg{opacity:.45}
+.heat i.p{box-shadow:inset 0 0 0 1px var(--cell)}.bar.paused.on{background:var(--cell)}
+.key{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--soft);margin:12px 0 0}.key i{width:18px;height:18px;border-radius:3px;border:1px solid var(--cell);flex:none}
+.more .acts{margin:0}.pauses{list-style:none;margin:0;padding:0;flex:1 1 100%;font-size:15px}.pauses li{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:420px;padding:4px 0}
+.more .main{background:var(--ink);color:var(--sheet)}dialog form>p{margin:0 0 14px;font-size:15px;color:var(--soft)}

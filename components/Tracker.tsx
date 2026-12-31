@@ -1,13 +1,14 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { allCategories, CATEGORIES, findCategory, isBuiltIn, MAX_CATEGORIES, type Habit, type Theme } from '@/lib/habits';
-import { addDays, count, dayKey, isOn, monday, streaks } from '@/lib/stats';
+import { allCategories, CATEGORIES, findCategory, isBuiltIn, MAX_CATEGORIES, type Habit, type Pause, type Theme } from '@/lib/habits';
+import { addDays, count, dayKey, isOn, monday, pauseOn, streaks } from '@/lib/stats';
 import { BASE, themeVars } from '@/lib/theme';
 import { account, forget } from './account';
 import { CategoryDialog, type CategoryDraft } from './CategoryDialog';
 import { Cross } from './Cross';
 import { HabitDialog, type Draft } from './HabitDialog';
+import { PauseDialog, type PauseDraft } from './PauseDialog';
 import { ThemePanel } from './ThemePanel';
 import { useHabits } from './useHabits';
 import { WeeklyCharts } from './WeeklyCharts';
@@ -44,7 +45,12 @@ function useTheme(theme: Theme | null | undefined) {
   }, [theme]);
 }
 
-function Details({ h, now, onEdit }: { h: Habit; now: Date; onEdit: () => void }) {
+const showDay = (k: string) => {
+  const [y, m, d] = k.split('-').map(Number);
+  return show(new Date(y, m - 1, d), y === new Date().getFullYear() ? short : { ...short, year: 'numeric' });
+};
+
+function Details({ h, now, onEdit, onPause, onRestart }: { h: Habit; now: Date; onEdit: () => void; onPause: (p?: Pause) => void; onRestart: () => void }) {
   const { best, unit } = streaks(h, now);
   const start = addDays(monday(now), -105);
   return (
@@ -52,14 +58,27 @@ function Details({ h, now, onEdit }: { h: Habit; now: Date; onEdit: () => void }
       <div className="heat" role="img" aria-label="Last 16 weeks">
         {Array.from({ length: 112 }, (_, i) => {
           const d = addDays(start, i);
-          return <i key={i} className={d > now ? 'f' : isOn(h, dayKey(d)) ? 'x' : ''} />;
+          return <i key={i} className={d > now ? 'f' : isOn(h, dayKey(d)) ? 'x' : pauseOn(h, dayKey(d)) ? 'p' : ''} />;
         })}
       </div>
       <dl>
         <div><dt>Best streak</dt><dd>{plural(best, unit)}</dd></div>
         <div><dt>Last 30 days</dt><dd>{count(h, addDays(now, -29), 30)}</dd></div>
       </dl>
-      <button onClick={onEdit}>Edit habit</button>
+      <div className="acts">
+        <button onClick={onEdit}>Edit habit</button>
+        {pauseOn(h, dayKey(now)) ? <button className="main" onClick={onRestart}>Restart habit</button> : <button onClick={() => onPause()}>Pause habit</button>}
+      </div>
+      {!!h.pauses?.length && (
+        <ul className="pauses" aria-label="Pauses">
+          {[...h.pauses].reverse().map((p) => (
+            <li key={p.from}>
+              <span>{!p.to ? `Paused from ${showDay(p.from)}` : p.to === p.from ? `Paused on ${showDay(p.from)}` : `Paused ${showDay(p.from)} to ${showDay(p.to)}`}</span>
+              <button aria-label={`Change pause from ${showDay(p.from)}`} onClick={() => onPause(p)}>Change</button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
@@ -71,6 +90,7 @@ export function Tracker({ demo, name }: { demo: boolean; name: string }) {
   const [open, setOpen] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [category, setCategory] = useState<CategoryDraft | null>(null);
+  const [pause, setPause] = useState<PauseDraft | null>(null);
   const [colours, setColours] = useState(false);
   const [preview, setPreview] = useState<Theme | null>(null);
   const [deleted, setDeleted] = useState<Habit | null>(null);
@@ -106,6 +126,24 @@ export function Tracker({ demo, name }: { demo: boolean; name: string }) {
     else create({ name: d.name, goal: d.goal, cat: d.cat });
     setDraft(null);
   }
+  function savePause(d: PauseDraft, p: Pause) {
+    if (d.old && d.old !== p.from) send({ type: 'delete-pause', id: d.id, from: d.old });
+    send({ type: 'pause', id: d.id, pause: p });
+    setPause(null);
+  }
+  // Ends every pause covering today, so that today counts again.
+  function restart(h: Habit) {
+    const yesterday = dayKey(addDays(now, -1));
+    for (const p of h.pauses ?? []) {
+      if (p.from === today) send({ type: 'delete-pause', id: h.id, from: p.from });
+      else if (p.from < today && (!p.to || p.to >= today)) send({ type: 'pause', id: h.id, pause: { from: p.from, to: yesterday } });
+    }
+  }
+  // Today's tally leaves out paused habits.
+  const tally = (list: Habit[]) => {
+    const active = list.filter((h) => !pauseOn(h, today));
+    return active.length ? `${active.filter((h) => isOn(h, today)).length} of ${active.length}` : '';
+  };
   function remove(id: string) {
     const h = habits.find((x) => x.id === id);
     setDraft(null);
@@ -129,7 +167,7 @@ export function Tracker({ demo, name }: { demo: boolean; name: string }) {
         <div>
           <h1>Habit tracker</h1>
           <p>
-            {state ? show(now, long) + (habits.length ? `. ${habits.filter((h) => isOn(h, today)).length} of ${habits.length} done today.` : '') : 'Loading your habits…'}
+            {state ? show(now, long) + (tally(habits) ? `. ${tally(habits)} done today.` : '') : 'Loading your habits…'}
           </p>
         </div>
         <div className="acts">
@@ -185,7 +223,7 @@ export function Tracker({ demo, name }: { demo: boolean; name: string }) {
               {groups.map((g) => (
                 <div key={g.id}>
                   <div className="cat">
-                    <h3>{g.name}{g.items.length > 0 && <span>{g.items.filter((h) => isOn(h, today)).length} of {g.items.length} today</span>}</h3>
+                    <h3>{g.name}{g.items.length > 0 && <span>{tally(g.items) ? `${tally(g.items)} today` : 'Paused'}</span>}</h3>
                     <div className="catacts">
                       {g.id && !isBuiltIn(g.id) && <button aria-label={`Edit category ${g.name}`} onClick={() => setCategory({ id: g.id, name: g.name })}>Edit</button>}
                       {g.id && <button aria-label={`Add habit to ${g.name}`} onClick={() => setDraft({ name: '', goal: 7, cat: g.id })}>Add</button>}
@@ -194,28 +232,32 @@ export function Tracker({ demo, name }: { demo: boolean; name: string }) {
                   {!g.items.length && <p className="none">No habits here yet.</p>}
                   {g.items.map((h) => {
                     const s = streaks(h, now);
+                    const resting = pauseOn(h, today);
                     return (
                       <div className="row" key={h.id}>
                         <button className="name" aria-expanded={open === h.id} onClick={() => setOpen(open === h.id ? null : h.id)}>
                           <b>{h.name}</b>
                           <span>
-                            {s.current ? `${s.current}-${s.unit} streak` : 'No streak yet'}
-                            {h.goal < 7 && `, ${count(h, start, 7)} of ${h.goal} ${week ? 'that' : 'this'} week`}
+                            {resting && `Paused${resting.to ? ` until ${showDay(resting.to)}` : ''}. `}
+                            {s.current ? `${s.current}-${s.unit} streak${resting ? ' kept' : ''}` : resting ? '' : 'No streak yet'}
+                            {h.goal < 7 && !resting && `, ${count(h, start, 7)} of ${h.goal} ${week ? 'that' : 'this'} week`}
                           </span>
                         </button>
                         <div className="days">
                           {days.map((d) => {
                             const k = dayKey(d);
                             const on = isOn(h, k);
+                            const paused = !!pauseOn(h, k);
                             return (
-                              <button key={k} className={k === today ? 'day now' : 'day'} disabled={k > today} aria-pressed={on} aria-label={`${h.name}, ${show(d, long)}`}
+                              <button key={k} className={`day${k === today ? ' now' : ''}${paused ? ' paused' : ''}`} disabled={k > today || (paused && !on)} aria-pressed={on} aria-label={`${h.name}, ${show(d, long)}${paused ? ', paused' : ''}`}
                                 onClick={() => send({ type: 'mark', id: h.id, day: k, on: !on })}>
                                 {on && <Cross />}
                               </button>
                             );
                           })}
                         </div>
-                        {open === h.id && <Details h={h} now={now} onEdit={() => setDraft({ id: h.id, name: h.name, goal: h.goal, cat: h.cat })} />}
+                        {open === h.id && <Details h={h} now={now} onEdit={() => setDraft({ id: h.id, name: h.name, goal: h.goal, cat: h.cat })} onRestart={() => restart(h)}
+                          onPause={(p) => setPause(p ? { id: h.id, habit: h.name, old: p.from, from: p.from, to: p.to ?? '' } : { id: h.id, habit: h.name, from: isOn(h, today) ? dayKey(addDays(now, 1)) : today, to: '' })} />}
                       </div>
                     );
                   })}
@@ -240,6 +282,7 @@ export function Tracker({ demo, name }: { demo: boolean; name: string }) {
       )}
 
       {draft && <HabitDialog draft={draft} categories={categories} onSave={save} onDelete={remove} onClose={() => setDraft(null)} />}
+      {pause && <PauseDialog draft={pause} onSave={savePause} onDelete={(d) => { send({ type: 'delete-pause', id: d.id, from: d.old! }); setPause(null); }} onClose={() => setPause(null)} />}
       {category && (
         <CategoryDialog draft={category} categories={categories} onClose={() => setCategory(null)}
           onSave={(c) => { send({ type: 'category', category: { id: c.id ?? crypto.randomUUID(), name: c.name } }); setCategory(null); }}

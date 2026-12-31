@@ -76,3 +76,48 @@ test('the download lists every category, habit and day', () => {
     '"No category","Lost","3","2026-12-01"',
   ]);
 });
+
+const paused = (h: Habit, ...pauses: Habit['pauses'] & object) => ({ ...h, pauses });
+test('paused days neither break a daily streak nor add to it', () => {
+  const days = ['2026-12-20', '2026-12-21', '2026-12-22', '2026-12-27', '2026-12-28'];
+  expect(streaks(habit(7, days), now)).toMatchObject({ current: 2, best: 3 });
+  expect(streaks(paused(habit(7, days), { from: '2026-12-23', to: '2026-12-26' }), now)).toMatchObject({ current: 5, best: 5 });
+  // One missed day outside the pause still breaks it.
+  expect(streaks(paused(habit(7, days), { from: '2026-12-24', to: '2026-12-26' }), now)).toMatchObject({ current: 2, best: 3 });
+  // A day crossed off and then paused isn't counted.
+  expect(streaks(paused(habit(7, days), { from: '2026-12-22', to: '2026-12-26' }), now)).toMatchObject({ current: 4, best: 4 });
+});
+test('an open pause keeps the streak for as long as it lasts', () => {
+  const h = paused(habit(7, ['2026-12-10', '2026-12-11']), { from: '2026-12-12' });
+  expect(streaks(h, now).current).toBe(2);
+  expect(streaks(h, new Date(2027, 5, 1)).current).toBe(2);
+  // Restarted yesterday-inclusive: today is still in progress, tomorrow would break it.
+  const back = paused(h, { from: '2026-12-12', to: '2026-12-28' });
+  expect(streaks(back, now).current).toBe(2);
+  expect(streaks(back, new Date(2026, 11, 30)).current).toBe(0);
+});
+test('a week with paused days never breaks a weekly streak, and counts only if the goal was met', () => {
+  const days = ['2026-12-07', '2026-12-08', '2026-12-14', '2026-12-21', '2026-12-22'];
+  expect(streaks(habit(2, days), now)).toMatchObject({ current: 1, best: 1 });
+  expect(streaks(paused(habit(2, days), { from: '2026-12-16', to: '2026-12-17' }), now)).toMatchObject({ current: 2, best: 2 });
+  expect(streaks(paused(habit(2, [...days, '2026-12-15']), { from: '2026-12-16', to: '2026-12-17' }), now)).toMatchObject({ current: 3, best: 3 });
+});
+test('charts keep what was done, and the average leaves out weeks with paused days', () => {
+  const h = habit(7, ['2026-12-01', '2026-12-02', '2026-12-08', '2026-12-15', '2026-12-16', '2026-12-22']);
+  expect(weekly(h, now, 5)).toMatchObject({ counts: [2, 1, 2, 1, 0], paused: [0, 0, 0, 0, 0], average: 1.5 });
+  expect(weekly(paused(h, { from: '2026-12-09', to: '2026-12-14' }), now, 5)).toMatchObject({ counts: [2, 1, 2, 1, 0], paused: [0, 5, 1, 0, 0], average: 1.5 });
+  expect(weekly(paused(h, { from: '2026-11-01' }), now, 5).average).toBeNull();
+});
+test('pausing is safe to repeat, never touches crossed-off days, and survives edits and undo', () => {
+  const pause: Op = { type: 'pause', id: 'a', pause: { from: '2026-12-20' } };
+  const mark: Op = { type: 'mark', id: 'a', day: '2026-12-21', on: true };
+  const end: Op = { type: 'pause', id: 'a', pause: { from: '2026-12-20', to: '2026-12-24' } };
+  const s = applyOps(EMPTY, [save, mark, pause, pause, end, end, { ...save, habit: { ...save.habit, name: 'Run' } }]);
+  expect(s.habits[0]).toMatchObject({ name: 'Run', days: { '2026-12-21': 1 }, pauses: [{ from: '2026-12-20', to: '2026-12-24' }] });
+  const undone = applyOps(applyOps(s, [{ type: 'delete', id: 'a' }]), parseOps([{ type: 'save', habit: s.habits[0] }])!);
+  expect(undone).toEqual(s);
+  expect(parseState(JSON.parse(JSON.stringify(s)))).toEqual(s);
+  const gone = applyOps(s, [{ type: 'delete-pause', id: 'a', from: '2026-12-20' }]).habits[0];
+  expect(gone).toMatchObject({ days: { '2026-12-21': 1 }, pauses: [] });
+  for (const p of [{}, { from: 'x' }, { from: '2026-12-20', to: '2026-12-19' }, { from: '2026-12-20', to: null }]) expect(parseOps([{ type: 'pause', id: 'a', pause: p }])).toBeNull();
+});

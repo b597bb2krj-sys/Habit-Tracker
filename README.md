@@ -109,6 +109,7 @@ Rolling back changes the app, not anyone's habits. To keep that safe, only ever 
 | Path | What it does |
 |---|---|
 | `lib/habits.ts` | Data model, and every change that can be made to it |
+| `components/PauseDialog.tsx` | Pausing a habit. The streak rules are in `lib/stats.ts` |
 | `lib/stats.ts` | Streaks and weekly counts |
 | `lib/db.ts`, `lib/schema.ts`, `lib/tables.mjs` | Database connection and tables |
 | `lib/backup.ts`, `lib/backup-file.mjs`, `app/api/backup/route.ts` | The daily backup |
