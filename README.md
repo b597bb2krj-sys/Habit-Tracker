@@ -110,6 +110,7 @@ Rolling back changes the app, not anyone's habits. To keep that safe, only ever 
 |---|---|
 | `lib/habits.ts` | Data model, and every change that can be made to it |
 | `app/manifest.ts`, `app/icon.svg` | The name and icon on a phone's home screen. The PNG icons are drawn from `icon.svg` |
+| `components/HomeScreen.tsx` | Helps people on a phone add the app to their home screen |
 | `components/Reorder.tsx` | Moving habits and categories up and down |
 | `components/FillInDialog.tsx` | Filling in the two weeks before someone joined |
 | `components/useAutoUpdate.ts` | Loads the newest version when someone comes back to the app |

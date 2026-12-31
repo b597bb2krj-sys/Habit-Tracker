@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { AccountForms } from '@/components/AccountForms';
 import { DownloadData } from '@/components/DownloadData';
+import { HomeScreen } from '@/components/HomeScreen';
 import { COOKIE, sessionUser } from '@/lib/auth';
 import { mode } from '@/lib/mode';
 
@@ -16,6 +17,7 @@ export default async function Account() {
     <main className="prose account">
       <h1>Account</h1>
       <p>Signed in as {user.username}. <Link href="/">Back to your habits</Link></p>
+      <HomeScreen always />
       <DownloadData name={user.username} />
       <AccountForms />
     </main>

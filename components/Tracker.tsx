@@ -10,6 +10,7 @@ import { CategoryDialog, type CategoryDraft } from './CategoryDialog';
 import { Cross } from './Cross';
 import { FillInDialog, type Filled } from './FillInDialog';
 import { HabitDialog, type Draft } from './HabitDialog';
+import { HomeScreen } from './HomeScreen';
 import { Milestone } from './Milestone';
 import { PauseDialog, type PauseDraft } from './PauseDialog';
 import { Reorder } from './Reorder';
@@ -314,6 +315,7 @@ export function Tracker({ demo, name, version }: { demo: boolean; name: string; 
         </section>
       )}
 
+      {!demo && habits.length > 0 && <HomeScreen />}
       {habits.length > 0 && <WeeklyCharts habits={groups.flatMap((g) => g.items)} now={now} onFill={() => setFilling(true)} />}
 
       {leaving && <p className="note" role="alert">You&apos;re still signed in. {leaving}</p>}
