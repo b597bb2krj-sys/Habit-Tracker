@@ -6,7 +6,7 @@
 
 export type Theme = { bg: string; mark: string };
 export type Pause = { from: string; to?: string }; // first and last paused day; no `to` while it's still going
-export type Cheer = { n: number; unit: 'day' | 'week'; day: string }; // a streak milestone, and the day it was shown
+export type Cheer = { n: number; unit: 'day' | 'week'; day: string }; // a streak milestone, and a day in that streak
 export type Habit = {
   id: string;
   name: string;
@@ -15,7 +15,8 @@ export type Habit = {
   created: number;
   days: Record<string, 1>; // '2026-12-29': 1
   pauses?: Pause[]; // at most one for each first day
-  cheered?: Cheer; // the last milestone shown
+  cheered?: Cheer; // the last milestone shown, from before `cheers`. Read, but no longer written
+  cheers?: Cheer[]; // the milestones shown
 };
 export type Category = { id: string; name: string };
 export type State = { version: 1; habits: Habit[]; theme: Theme | null; categories?: Category[]; order?: string[] };
@@ -43,6 +44,7 @@ export const CATEGORIES = [
 export const EMPTY: State = { version: 1, habits: [], theme: null };
 export const MAX_HABITS = 200;
 export const MAX_PAUSES = 200;
+export const MAX_CHEERS = 300;
 export const MAX_CATEGORIES = 30;
 export const MAX_CATEGORY_NAME = 40;
 
@@ -62,6 +64,8 @@ function moveBefore<T extends { id: string }>(list: T[], id: string, before: str
   return [...rest.slice(0, at), item, ...rest.slice(at)];
 }
 export const findCategory = (list: Category[], name: string) => list.find((c) => c.name.toLowerCase() === name.trim().toLowerCase());
+
+const sameCheer = (a: Cheer, b: Cheer) => a.n === b.n && a.unit === b.unit && a.day === b.day;
 
 /** Applying the same op twice gives the same result, so retries are safe. */
 export function applyOp(s: State, op: Op): State {
@@ -84,7 +88,7 @@ export function applyOp(s: State, op: Op): State {
         }),
       };
     case 'cheer':
-      return { ...s, habits: s.habits.map((h) => (h.id === op.id ? { ...h, cheered: op.cheer } : h)) };
+      return { ...s, habits: s.habits.map((h) => (h.id === op.id ? { ...h, cheers: [...(h.cheers ?? []).filter((c) => !sameCheer(c, op.cheer)), op.cheer].slice(-MAX_CHEERS) } : h)) };
     case 'pause':
     case 'delete-pause': {
       const from = op.type === 'pause' ? op.pause.from : op.from;
@@ -160,14 +164,15 @@ function parseOp(o: unknown): Op | null {
   if (o.type === 'mark' && isId(o.id) && isDay(o.day) && typeof o.on === 'boolean') return { type: 'mark', id: o.id, day: o.day, on: o.on };
   if (o.type === 'theme' && isTheme(o.theme)) return { type: 'theme', theme: { bg: o.theme.bg, mark: o.theme.mark } };
   if (o.type === 'save' && isObj(o.habit)) {
-    const { id, name, goal, cat, created, days, pauses, cheered } = o.habit;
+    const { id, name, goal, cat, created, days, pauses, cheered, cheers } = o.habit;
     if (!isId(id) || typeof name !== 'string' || !name.trim() || name.length > 80) return null;
     if (typeof goal !== 'number' || !Number.isInteger(goal) || goal < 1 || goal > 7) return null;
     if (typeof cat !== 'string' || cat.length > 40 || typeof created !== 'number') return null;
     if (days !== undefined && !(isObj(days) && Object.keys(days).every(isDay))) return null;
     if (pauses !== undefined && !(Array.isArray(pauses) && pauses.length <= MAX_PAUSES && pauses.every(isPause))) return null;
     if (cheered !== undefined && !isCheer(cheered)) return null;
-    const habit = { id, name: name.trim(), goal, cat, created, ...(pauses && { pauses: pauses.map(cleanPause) }), ...(cheered && { cheered: cleanCheer(cheered) }) };
+    if (cheers !== undefined && !(Array.isArray(cheers) && cheers.length <= MAX_CHEERS && cheers.every(isCheer))) return null;
+    const habit = { id, name: name.trim(), goal, cat, created, ...(pauses && { pauses: pauses.map(cleanPause) }), ...(cheered && { cheered: cleanCheer(cheered) }), ...(cheers && { cheers: cheers.map(cleanCheer) }) };
     return { type: 'save', habit: days ? { ...habit, days: Object.fromEntries(Object.keys(days).map((d) => [d, 1 as const])) } : habit };
   }
   return null;
@@ -182,7 +187,7 @@ export function parseOps(v: unknown): Op[] | null {
 
 /** Checks a saved file. Throws rather than let a damaged file be overwritten. */
 export function parseState(v: unknown): State {
-  if (!isObj(v) || !Array.isArray(v.habits) || !v.habits.every((h) => isObj(h) && isId(h.id) && typeof h.name === 'string' && isObj(h.days) && (h.pauses === undefined || (Array.isArray(h.pauses) && h.pauses.every(isPause))) && (h.cheered === undefined || isCheer(h.cheered))))
+  if (!isObj(v) || !Array.isArray(v.habits) || !v.habits.every((h) => isObj(h) && isId(h.id) && typeof h.name === 'string' && isObj(h.days) && (h.pauses === undefined || (Array.isArray(h.pauses) && h.pauses.every(isPause))) && (h.cheered === undefined || isCheer(h.cheered)) && (h.cheers === undefined || (Array.isArray(h.cheers) && h.cheers.every(isCheer)))))
     throw new Error('The saved habits file is not readable');
   if (v.categories !== undefined && !(Array.isArray(v.categories) && v.categories.every(isCategory))) throw new Error('The saved categories are not readable');
   if (v.order !== undefined && !(Array.isArray(v.order) && v.order.every(isId))) throw new Error('The saved category order is not readable');

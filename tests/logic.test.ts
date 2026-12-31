@@ -148,8 +148,7 @@ function play(h: Habit, steps: [day: string, on: boolean, today?: Date][]) {
   for (const [day, on, today = new Date(`${day}T12:00`)] of steps) {
     const before = s.habits[0];
     s = applyOp(s, { type: 'mark', id: 'a', day, on });
-    const cheer = reached(before, s.habits[0], today);
-    if (cheer) { shown.push(cheer.n); s = applyOp(s, { type: 'cheer', id: 'a', cheer }); }
+    for (const cheer of reached(before, s.habits[0], today)) { shown.push(cheer.n); s = applyOp(s, { type: 'cheer', id: 'a', cheer }); }
   }
   return { shown, habit: s.habits[0] };
 }
@@ -189,9 +188,10 @@ test('paused days keep a streak on its way to a milestone, without a repeat', ()
 });
 test('the milestone shown survives edits, undo and saving, and bad ones are refused', () => {
   const { habit: h } = play(habit(7, []), from('2026-01-01', 7));
-  expect(h.cheered).toEqual({ n: 7, unit: 'day', day: '2026-01-07' });
+  expect(h.cheers).toEqual([{ n: 7, unit: 'day', day: '2026-01-07' }]);
   const s = applyOps(EMPTY, parseOps([{ type: 'save', habit: h }])!);
-  expect(applyOps(s, [save]).habits[0].cheered).toEqual(h.cheered);
+  expect(applyOps(s, [save]).habits[0].cheers).toEqual(h.cheers);
+  expect(parseOps([{ type: 'save', habit: { ...h, cheers: [{ n: 7 }] } }])).toBeNull();
   expect(parseState(JSON.parse(JSON.stringify(s)))).toEqual(s);
   for (const cheer of [null, { n: -1, unit: 'day', day: '2026-01-07' }, { n: 7, unit: 'year', day: '2026-01-07' }, { n: 7, unit: 'day', day: 'x' }]) expect(parseOps([{ type: 'cheer', id: 'a', cheer }])).toBeNull();
 });
@@ -261,4 +261,37 @@ test('filling in the last two weeks shows the charts, and keeps everything else'
   expect(applyOps(EMPTY, [{ type: 'save', habit: after }, ...fillIn(after, [], ['2026-12-17', '2026-12-26'], monday14)]).habits[0].days).toEqual({ '2026-12-29': 1 });
   const older = since(habit(7, []), 2026, 11, 1);
   expect(applyOps(EMPTY, [{ type: 'save', habit: older }, ...fillIn(older, ['2026-12-17'], [], monday14)]).habits[0].created).toBe(older.created);
+});
+
+const on = (days: [string, boolean][], today: Date) => days.map(([d, x]): [string, boolean, Date] => [d, x, today]);
+test('a streak filled in from the past is celebrated, once, and is not the current streak', () => {
+  const pastWeek = from('2026-12-14', 7);
+  const { shown, habit: h } = play(habit(7, []), on(pastWeek, now));
+  expect(shown).toEqual([7]);
+  expect(streaks(h, now)).toMatchObject({ current: 0, best: 7 });
+  // Oldest or newest first makes no difference.
+  expect(play(habit(7, []), on([...pastWeek].reverse(), now)).shown).toEqual([7]);
+  // Crossing any of its days off again doesn't repeat it, even after another streak has been celebrated.
+  const more = play(h, on([...from('2026-11-01', 7), ['2026-12-17', false], ['2026-12-17', true], ['2026-11-07', false], ['2026-11-07', true], ['2026-12-20', false], ['2026-12-13', true]], now));
+  expect(more.shown).toEqual([7]);
+  // It carries on to the next milestones, up to today.
+  expect(play(habit(7, []), on(from('2026-09-01', 120), now)).shown).toEqual([7, 30, 100]);
+});
+test('filling in weeks from the past celebrates weekly milestones too', () => {
+  const { shown, habit: h } = play(habit(1, []), on(from('2026-10-05', 4, 7), now));
+  expect(shown).toEqual([4]);
+  expect(streaks(h, now).current).toBe(0);
+  expect(play(h, on([['2026-10-26', false], ['2026-10-27', true]], now)).shown).toEqual([]);
+});
+test('filling in everything at once finds each streak', () => {
+  const h = since(habit(7, []), 2026, 12, 30);
+  const s = applyOps(EMPTY, [{ type: 'save', habit: h }]);
+  const fill = (days: string[]) => reached(h, applyOps(s, fillIn(h, days, [], new Date(2026, 11, 14))).habits[0], now);
+  expect(fill(from('2026-12-14', 14).map(([d]) => d))).toEqual([{ n: 7, unit: 'day', day: '2026-12-27' }]);
+  expect(fill(from('2026-12-14', 6).map(([d]) => d))).toEqual([]);
+});
+test('milestones saved the old way are still remembered', () => {
+  // Today isn't done yet, so the streak ends yesterday and the old note says today.
+  const h: Habit = { ...habit(7, from('2026-12-22', 7).map(([d]) => d)), cheered: { n: 7, unit: 'day', day: '2026-12-29' } };
+  expect(play(h, on([['2026-12-28', false], ['2026-12-28', true], ['2026-12-29', true]], now)).shown).toEqual([]);
 });

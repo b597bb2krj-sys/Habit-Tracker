@@ -5,7 +5,7 @@ export const dayKey = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 export const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 export const monday = (d: Date) => addDays(d, -((d.getDay() + 6) % 7));
-const parseDay = (k: string) => {
+export const parseDay = (k: string) => {
   const [y, m, d] = k.split('-').map(Number);
   return new Date(y, m - 1, d);
 };
@@ -34,27 +34,34 @@ const metGoal = (h: Habit, w: Date) => [0, 1, 2, 3, 4, 5, 6].filter((i) => count
  * weren't paused still met the whole goal.
  */
 export function streaks(h: Habit, now: Date) {
+  const { list, open, unit } = runs(h, now);
+  const last = open ? list.at(-1) : undefined;
+  return { current: last?.length ?? 0, best: Math.max(0, ...list.map((r) => r.length)), unit, since: last?.from ?? '' } as const;
+}
+
+export type Run = { from: string; to: string; length: number }; // first and last day, and how many days or weeks counted
+/** Every streak a habit has had, oldest first. `open` says whether the last one is still going. */
+export function runs(h: Habit, now: Date) {
   const daily = h.goal === 7;
   const unit: 'day' | 'week' = daily ? 'day' : 'week';
+  const list: Run[] = [];
+  let open = false;
   const first = firstDay(h);
-  let run = 0;
-  let since = ''; // the first day, or the Monday of the first week, of the current streak
-  let best = 0;
   if (first) {
     const end = daily ? addDays(now, 0) : monday(now);
     for (let t = daily ? parseDay(first) : monday(parseDay(first)); t <= end; t = addDays(t, daily ? 1 : 7)) {
-      const met = daily ? counts(h, dayKey(t)) : metGoal(h, t);
-      const paused = daily ? pauseOn(h, dayKey(t)) : pausedDays(h, t);
-      if (met) {
-        if (!run) since = dayKey(t);
-        run++;
+      if (daily ? counts(h, dayKey(t)) : metGoal(h, t)) {
+        if (!open) list.push({ from: dayKey(t), to: '', length: 0 });
+        open = true;
+        const run = list[list.length - 1];
+        run.length++;
+        run.to = dayKey(daily ? t : addDays(t, 6));
       }
       // The day or week still in progress never breaks a streak.
-      else if (!paused && dayKey(t) !== dayKey(end)) run = 0;
-      best = Math.max(best, run);
+      else if (!(daily ? pauseOn(h, dayKey(t)) : pausedDays(h, t)) && dayKey(t) !== dayKey(end)) open = false;
     }
   }
-  return { current: run, best, unit, since } as const;
+  return { list, open, unit };
 }
 
 /** The day a habit was added, or the first day crossed off if that's earlier. */

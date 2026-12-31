@@ -98,14 +98,14 @@ export function Tracker({ demo, name, version }: { demo: boolean; name: string; 
   const [draft, setDraft] = useState<Draft | null>(null);
   const [category, setCategory] = useState<CategoryDraft | null>(null);
   const [pause, setPause] = useState<PauseDraft | null>(null);
-  const [cheer, setCheer] = useState<{ id: string; name: string; cheer: Cheer } | null>(null);
+  const [cheers, setCheers] = useState<{ id: string; name: string; cheer: Cheer }[]>([]); // shown one at a time
   const [moving, setMoving] = useState(false);
   const [filling, setFilling] = useState(false);
   const [colours, setColours] = useState(false);
   const [preview, setPreview] = useState<Theme | null>(null);
   const [deleted, setDeleted] = useState<{ habit: Habit; before: string | null } | null>(null);
   const undoTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useAutoUpdate(version, latest, unsaved || colours || moving || !!deleted || !!cheer);
+  useAutoUpdate(version, latest, unsaved || colours || moving || !!deleted || cheers.length > 0);
   const theme = preview ?? state?.theme;
   useTheme(theme);
 
@@ -137,18 +137,21 @@ export function Tracker({ demo, name, version }: { demo: boolean; name: string; 
     else create({ name: d.name, goal: d.goal, cat: d.cat });
     setDraft(null);
   }
-  // Makes a change that can lengthen a streak, and celebrates if it reached a milestone.
-  function act(h: Habit, ...ops: Op[]) {
+  // Makes changes to a habit that can lengthen a streak. Returns the highest milestone they reached, if any.
+  function change(h: Habit, ops: Op[]) {
     ops.forEach(send);
     const after = state && applyOps(state, ops).habits.find((x) => x.id === h.id);
-    const won = after && reached(h, after, now);
-    if (won) {
-      send({ type: 'cheer', id: h.id, cheer: won });
-      setCheer({ id: h.id, name: h.name, cheer: won });
-    } else if (cheer?.id === h.id) setCheer(null);
+    const won = after ? reached(h, after, now) : [];
+    won.forEach((c) => send({ type: 'cheer', id: h.id, cheer: c }));
+    const cheer = won.at(-1);
+    return cheer ? [{ id: h.id, name: h.name, cheer }] : [];
+  }
+  function act(h: Habit, op: Op) {
+    const won = change(h, [op]);
+    setCheers(won.length ? won : cheers.filter((c) => c.id !== h.id));
   }
   function saveFilled(list: Filled[]) {
-    for (const { habit, add, remove } of list) act(habit, ...fillIn(habit, add, remove, addDays(monday(now), -14)));
+    setCheers(list.flatMap(({ habit, add, remove }) => change(habit, fillIn(habit, add, remove, addDays(monday(now), -14)))));
     setFilling(false);
   }
   function savePause(d: PauseDraft, p: Pause) {
@@ -175,7 +178,7 @@ export function Tracker({ demo, name, version }: { demo: boolean; name: string; 
     setDraft(null);
     if (!h) return;
     send({ type: 'delete', id });
-    if (cheer?.id === id) setCheer(null);
+    setCheers(cheers.filter((c) => c.id !== id));
     setDeleted({ habit: h, before: habits[habits.indexOf(h) + 1]?.id ?? null });
     clearTimeout(undoTimer.current);
     undoTimer.current = setTimeout(() => setDeleted(null), 8000);
@@ -274,7 +277,7 @@ export function Tracker({ demo, name, version }: { demo: boolean; name: string; 
                           <b>{h.name}</b>
                           <span>
                             {resting && `Paused${resting.to ? ` until ${showDay(resting.to)}` : ''}. `}
-                            {s.current ? `${s.current}-${s.unit} streak${resting ? ' kept' : ''}` : resting ? '' : 'No streak yet'}
+                            {s.current ? `${s.current}-${s.unit} streak${resting ? ' kept' : ''}` : resting ? '' : s.best > 1 ? `No streak now. Best: ${plural(s.best, s.unit)}` : 'No streak yet'}
                             {h.goal < 7 && !resting && `, ${count(h, start, 7)} of ${h.goal} ${week ? 'that' : 'this'} week`}
                           </span>
                         </button>
@@ -325,7 +328,7 @@ export function Tracker({ demo, name, version }: { demo: boolean; name: string; 
           onDelete={(id) => { send({ type: 'delete-category', id }); setCategory(null); }} />
       )}
       <div className="cheers" role="status">
-        {cheer && <Milestone key={`${cheer.id} ${cheer.cheer.n}`} name={cheer.name} cheer={cheer.cheer} onClose={() => setCheer(null)} />}
+        {cheers.slice(0, 1).map((c) => <Milestone key={`${c.id} ${c.cheer.n} ${c.cheer.day}`} name={c.name} cheer={c.cheer} more={cheers.length > 1} onClose={() => setCheers(cheers.slice(1))} />)}
       </div>
       {deleted && (
         <div className="toast" role="status">
