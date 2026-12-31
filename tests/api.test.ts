@@ -10,6 +10,7 @@ vi.mock('@/lib/db', () => ({
 Object.assign(process.env, { DATABASE_URL: 'test', INVITE_CODE: 'family-invite' });
 const { POST: accountRoute } = await import('@/app/api/account/route');
 const habits = await import('@/app/api/habits/route');
+const { GET: exportRoute } = await import('@/app/api/export/route');
 
 beforeEach(async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -115,4 +116,27 @@ test('malformed changes and plain forms are refused', async () => {
   expect((await call(ana, [{ type: 'nope' }])).status).toBe(400);
   const form = new NextRequest('http://localhost/api/account', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: '{"action":"logout"}' });
   expect((await accountRoute(form)).status).toBe(415);
+});
+async function exported(who: Pick<Who, 'name' | 'cookie'>) {
+  const res = await exportRoute(new NextRequest('http://localhost/api/export', { headers: { cookie: who.cookie, 'x-user': who.name } }));
+  return { status: res.status, type: res.headers.get('content-type'), text: await res.text() };
+}
+test('people can download their own data, and nobody else\'s', async () => {
+  const ana = await join('ana');
+  const ben = await join('ben');
+  await call(ana, [...add('Walk'), { type: 'mark', id: 'Walk', day: '2026-12-29', on: true }]);
+  await call(ben, add('Read'));
+  const before = await db.query('select username, state from users order by username');
+  const mine = await exported(ana);
+  expect(mine).toMatchObject({ status: 200, type: 'text/csv; charset=utf-8' });
+  expect(mine.text).toContain('"No category","Walk","7","2026-12-29"');
+  expect(mine.text).not.toContain('Read');
+  expect((await exported(ben)).text).not.toContain('Walk');
+  for (const who of [NOBODY, { name: 'ana', cookie: '' }, { name: 'ana', cookie: ben.cookie }, { name: 'ana', cookie: 'habit=made-up' }]) {
+    const refused = await exported(who);
+    expect(refused.status).toBe(401);
+    expect(refused.text).not.toMatch(/Walk|Read/);
+  }
+  // Downloading changes nothing that is saved.
+  expect((await db.query('select username, state from users order by username')).rows).toEqual(before.rows);
 });

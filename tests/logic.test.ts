@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { toCsv } from '@/lib/csv';
 import { applyOps, EMPTY, parseOps, parseState, type Habit, type Op } from '@/lib/habits';
 import { streaks, weekly } from '@/lib/stats';
 import { BASE, THEMES, themeVars } from '@/lib/theme';
@@ -57,4 +58,21 @@ test('people can add, rename and delete their own categories without losing habi
   expect(parseOps([{ type: 'category', category: { id: 'c', name: ' ' } }])).toBeNull();
   expect(parseOps([{ type: 'category', category: { id: 'c', name: 'x'.repeat(41) } }])).toBeNull();
   expect(parseState(JSON.parse(JSON.stringify(s)))).toEqual(s);
+});
+test('the download lists every category, habit and day', () => {
+  const h = (id: string, name: string, cat: string, days: string[], goal = 7) => ({ ...habit(goal, days), id, name, cat });
+  const csv = toCsv({ version: 1, theme: null, categories: [{ id: 'c1', name: 'Café, "fun"' }, { id: 'c2', name: 'Empty' }], habits: [
+    h('1', 'Walk', 'physical', ['2026-12-29', '2025-01-02']), h('2', '=HYPERLINK("x")', 'c1', []), h('3', 'Lost', 'deleted-category', ['2026-12-01'], 3),
+  ] });
+  expect(csv.startsWith('\uFEFF')).toBe(true);
+  expect(csv.slice(1).trimEnd().split('\r\n')).toEqual([
+    '"Category","Habit","Goal (days a week)","Date done"',
+    '"Physical exercise","Walk","7","2025-01-02"',
+    '"Physical exercise","Walk","7","2026-12-29"',
+    '"Spiritual","","",""',
+    '"Connection","","",""',
+    '"Café, ""fun""","\'=HYPERLINK(""x"")","7",""',
+    '"Empty","","",""',
+    '"No category","Lost","3","2026-12-01"',
+  ]);
 });

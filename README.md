@@ -72,5 +72,6 @@ Rolling back changes the app, not anyone's habits. To keep that safe, only ever 
 | `lib/db.ts`, `lib/schema.ts` | Database connection and tables |
 | `lib/auth.ts`, `lib/mode.ts` | Accounts, passwords and sessions; live or demo mode |
 | `app/api/habits/route.ts` | Reads and saves habits |
+| `app/api/export/route.ts`, `lib/csv.ts` | The spreadsheet file people can download of their own data |
 | `app/api/account/route.ts` | Joining, signing in and out, passwords, deleting an account |
 | `components/` | The page itself |
