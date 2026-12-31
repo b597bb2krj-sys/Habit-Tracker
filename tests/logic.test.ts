@@ -3,7 +3,7 @@ import { toCsv } from '@/lib/csv';
 import { allCategories, applyOp, applyOps, CATEGORIES, EMPTY, fillIn, parseOps, parseState, type Habit, type Op, type State } from '@/lib/habits';
 import { looksLikeMedicine } from '@/lib/medicines';
 import { reached } from '@/lib/milestones';
-import { addDays, dayKey, hasPattern, lately, startDay, streaks, weekly, weeksSoFar } from '@/lib/stats';
+import { addDays, dayKey, hasPattern, lately, patternFrom, startDay, streaks, weekly, weeksSoFar } from '@/lib/stats';
 import { BASE, THEMES, themeVars } from '@/lib/theme';
 
 const now = new Date(2026, 11, 29, 12); // a Tuesday
@@ -226,6 +226,7 @@ test('charts wait for two whole weeks', () => {
   expect(ready(started(14), 2026, 12, 28)).toBe(true);
   expect(ready(started(17), 2026, 12, 28)).toBe(false); // Thursday start: the part week doesn't count
   expect(ready(started(17), 2027, 1, 4)).toBe(true);
+  expect(dayKey(patternFrom(started(17)))).toBe('2027-01-04'); // the date people are told
 });
 test('daily habits are summed up by days', () => {
   const run = (a: string, n: number) => from(a, n).map(([d]) => d);

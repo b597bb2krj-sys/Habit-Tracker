@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import type { Habit } from '@/lib/habits';
-import { addDays, hasPattern, lately, monday, weekly, weeksSoFar } from '@/lib/stats';
+import { addDays, hasPattern, lately, monday, patternFrom, weekly, weeksSoFar } from '@/lib/stats';
 
 const USUAL = 12; // weeks shown at first
 const MOST = 52;
@@ -57,16 +57,46 @@ function Chart({ h, now, max }: { h: Habit; now: Date; max: number }) {
   );
 }
 
+/** What the charts will look like, for someone who doesn't have any yet. */
+function Example() {
+  const bars = [2, 3, 1, 3, 4, 3, 2, 3];
+  return (
+    <figure className="example" role="img" aria-label="An example chart, with one bar for each week and a line showing the goal">
+      <figcaption>
+        <em>Example</em>
+        <b>Go to the gym</b>
+        <span>You met your goal in 3 of the last 4 weeks.</span>
+      </figcaption>
+      <div className="plot">
+        <span className="ys t">7</span><span className="ys b">0</span>
+        {bars.map((n, i) => <div key={i} className="bar"><i style={{ height: `${(n / 7) * 100}%` }} /></div>)}
+        <div className="goal" style={{ bottom: `${(3 / 7) * 100}%` }}><span>Goal 3</span></div>
+      </div>
+      <div className="xs"><span>Week 1</span><span>Week {bars.length}</span></div>
+    </figure>
+  );
+}
+
 export function WeeklyCharts({ habits, now, onFill }: { habits: Habit[]; now: Date; onFill: () => void }) {
   const [all, setAll] = useState(false);
   const ready = habits.filter((h) => hasPattern(h, now));
   const fill = (
     <div className="later">
-      <p>{ready.length ? 'Newer habits appear here' : 'Your charts will appear here'} after two full weeks, Monday to Sunday. Were you already doing {ready.length ? 'any of them' : 'any of your habits'}? You can fill in the last two weeks now.</p>
+      <p>{ready.length > 0 && 'Newer habits appear here after two full weeks, Monday to Sunday. '}Were you already doing {ready.length ? 'any of them' : 'any of your habits'}? {ready.length ? 'You can fill in the last two weeks now.' : 'Fill in the last two weeks and your charts will start now.'}</p>
       <button onClick={onFill}>Fill in the last two weeks</button>
     </div>
   );
-  if (!ready.length) return <section className="sheet charts" aria-labelledby="charts-title"><h2 id="charts-title">How your weeks are going</h2>{fill}</section>;
+  if (!ready.length) {
+    const first = new Date(Math.min(...habits.map((h) => +patternFrom(h))));
+    return (
+      <section className="sheet charts" aria-labelledby="charts-title">
+        <h2 id="charts-title">How your weeks are going</h2>
+        <p className="hint">From {first.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}, you&apos;ll start to see a chart here for each habit, week by week. As the weeks build up, you can look back over a whole year.</p>
+        <Example />
+        {fill}
+      </section>
+    );
+  }
   const longest = Math.min(MOST, Math.max(...ready.map((h) => weeksSoFar(h, now))));
   const max = all ? MOST : USUAL;
   const data = ready.map((h) => weekly(h, now, max));

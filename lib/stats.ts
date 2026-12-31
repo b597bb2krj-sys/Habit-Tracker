@@ -68,7 +68,8 @@ export const weeksSoFar = (h: Habit, now: Date) => Math.max(1, Math.round((+mond
 /** The Monday of its first whole week. */
 const firstWhole = (h: Habit) => monday(addDays(startDay(h), 6));
 /** There's no pattern to show until two whole weeks are finished. */
-export const hasPattern = (h: Habit, now: Date) => monday(now) >= addDays(firstWhole(h), 14);
+export const patternFrom = (h: Habit) => addDays(firstWhole(h), 14);
+export const hasPattern = (h: Habit, now: Date) => now >= patternFrom(h);
 
 /** Times per week since the habit's first week, for at most `max` weeks. The last one is this week so far. */
 export function weekly(h: Habit, now: Date, max: number) {
