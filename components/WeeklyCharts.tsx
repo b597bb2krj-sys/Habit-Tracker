@@ -57,10 +57,16 @@ function Chart({ h, now, max }: { h: Habit; now: Date; max: number }) {
   );
 }
 
-export function WeeklyCharts({ habits, now }: { habits: Habit[]; now: Date }) {
+export function WeeklyCharts({ habits, now, onFill }: { habits: Habit[]; now: Date; onFill: () => void }) {
   const [all, setAll] = useState(false);
   const ready = habits.filter((h) => hasPattern(h, now));
-  if (!ready.length) return null;
+  const fill = (
+    <div className="later">
+      <p>{ready.length ? 'Newer habits appear here' : 'Your charts will appear here'} after two full weeks, Monday to Sunday. Were you already doing {ready.length ? 'any of them' : 'any of your habits'}? You can fill in the last two weeks now.</p>
+      <button onClick={onFill}>Fill in the last two weeks</button>
+    </div>
+  );
+  if (!ready.length) return <section className="sheet charts" aria-labelledby="charts-title"><h2 id="charts-title">How your weeks are going</h2>{fill}</section>;
   const longest = Math.min(MOST, Math.max(...ready.map((h) => weeksSoFar(h, now))));
   const max = all ? MOST : USUAL;
   const data = ready.map((h) => weekly(h, now, max));
@@ -71,7 +77,7 @@ export function WeeklyCharts({ habits, now }: { habits: Habit[]; now: Date }) {
       <p className="hint">Each bar is one week. The taller it is, the more days you did. The paler one is this week so far.</p>
       {data.some((d) => d.paused.some(Boolean)) && <p className="key"><i /> Striped weeks had paused days.</p>}
       <div className="grid">{ready.map((h) => <Chart key={h.id} h={h} now={now} max={max} />)}</div>
-      {ready.length < habits.length && <p className="later">Newer habits appear here after two full weeks, Monday to Sunday.</p>}
+      {ready.length < habits.length && fill}
       {longest > USUAL && <button className="older" onClick={() => setAll(!all)}>{all ? 'Show recent weeks only' : 'Show older weeks'}</button>}
       <details>
         <summary>Show as a table</summary>

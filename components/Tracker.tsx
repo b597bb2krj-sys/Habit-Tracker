@@ -1,13 +1,14 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { allCategories, applyOp, CATEGORIES, findCategory, isBuiltIn, MAX_CATEGORIES, type Cheer, type Habit, type Op, type Pause, type Theme } from '@/lib/habits';
+import { allCategories, applyOps, CATEGORIES, fillIn, findCategory, isBuiltIn, MAX_CATEGORIES, type Cheer, type Habit, type Op, type Pause, type Theme } from '@/lib/habits';
 import { reached } from '@/lib/milestones';
 import { addDays, count, dayKey, hasPattern, isOn, monday, pauseOn, startDay, streaks, weeksSoFar } from '@/lib/stats';
 import { BASE, themeVars } from '@/lib/theme';
 import { account, forget } from './account';
 import { CategoryDialog, type CategoryDraft } from './CategoryDialog';
 import { Cross } from './Cross';
+import { FillInDialog, type Filled } from './FillInDialog';
 import { HabitDialog, type Draft } from './HabitDialog';
 import { Milestone } from './Milestone';
 import { PauseDialog, type PauseDraft } from './PauseDialog';
@@ -98,6 +99,7 @@ export function Tracker({ demo, name }: { demo: boolean; name: string }) {
   const [pause, setPause] = useState<PauseDraft | null>(null);
   const [cheer, setCheer] = useState<{ id: string; name: string; cheer: Cheer } | null>(null);
   const [moving, setMoving] = useState(false);
+  const [filling, setFilling] = useState(false);
   const [colours, setColours] = useState(false);
   const [preview, setPreview] = useState<Theme | null>(null);
   const [deleted, setDeleted] = useState<{ habit: Habit; before: string | null } | null>(null);
@@ -134,14 +136,18 @@ export function Tracker({ demo, name }: { demo: boolean; name: string }) {
     setDraft(null);
   }
   // Makes a change that can lengthen a streak, and celebrates if it reached a milestone.
-  function act(h: Habit, op: Op) {
-    send(op);
-    const after = state && applyOp(state, op).habits.find((x) => x.id === h.id);
+  function act(h: Habit, ...ops: Op[]) {
+    ops.forEach(send);
+    const after = state && applyOps(state, ops).habits.find((x) => x.id === h.id);
     const won = after && reached(h, after, now);
     if (won) {
       send({ type: 'cheer', id: h.id, cheer: won });
       setCheer({ id: h.id, name: h.name, cheer: won });
     } else if (cheer?.id === h.id) setCheer(null);
+  }
+  function saveFilled(list: Filled[]) {
+    for (const { habit, add, remove } of list) act(habit, ...fillIn(habit, add, remove, addDays(monday(now), -14)));
+    setFilling(false);
   }
   function savePause(d: PauseDraft, p: Pause) {
     if (d.old && d.old !== p.from) send({ type: 'delete-pause', id: d.id, from: d.old });
@@ -296,7 +302,7 @@ export function Tracker({ demo, name }: { demo: boolean; name: string }) {
         </section>
       )}
 
-      {habits.length > 0 && <WeeklyCharts habits={groups.flatMap((g) => g.items)} now={now} />}
+      {habits.length > 0 && <WeeklyCharts habits={groups.flatMap((g) => g.items)} now={now} onFill={() => setFilling(true)} />}
 
       {leaving && <p className="note" role="alert">You&apos;re still signed in. {leaving}</p>}
       {!demo && (
@@ -309,6 +315,7 @@ export function Tracker({ demo, name }: { demo: boolean; name: string }) {
       )}
 
       {draft && <HabitDialog draft={draft} categories={categories} onSave={save} onDelete={remove} onClose={() => setDraft(null)} />}
+      {filling && <FillInDialog habits={groups.flatMap((g) => g.items).filter((h) => !hasPattern(h, now))} now={now} onSave={saveFilled} onClose={() => setFilling(false)} />}
       {pause && <PauseDialog draft={pause} onSave={savePause} onDelete={(d) => { send({ type: 'delete-pause', id: d.id, from: d.old! }); setPause(null); }} onClose={() => setPause(null)} />}
       {category && (
         <CategoryDialog draft={category} categories={categories} onClose={() => setCategory(null)}

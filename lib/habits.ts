@@ -119,6 +119,18 @@ export function applyOp(s: State, op: Op): State {
       return { ...s, theme: op.theme };
   }
 }
+/**
+ * Changes for filling in days from before a habit was added. `start` is the first day of
+ * the weeks filled in, which becomes the habit's start, so blank days there count as not done.
+ */
+export function fillIn(h: Habit, add: string[], remove: string[], start: Date): Op[] {
+  const some = add.length > 0 || Object.keys(h.days).some((k) => !remove.includes(k));
+  const { id, name, goal, cat } = h;
+  return [
+    ...remove.map((day): Op => ({ type: 'mark', id, day, on: false })),
+    { type: 'save', habit: { id, name, goal, cat, created: some ? Math.min(h.created, +start) : h.created, days: Object.fromEntries(add.map((k) => [k, 1 as const])) } },
+  ];
+}
 export const applyOps = (s: State, ops: Op[]) => ops.reduce(applyOp, s);
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;

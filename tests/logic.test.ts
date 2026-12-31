@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { toCsv } from '@/lib/csv';
-import { allCategories, applyOp, applyOps, CATEGORIES, EMPTY, parseOps, parseState, type Habit, type Op, type State } from '@/lib/habits';
+import { allCategories, applyOp, applyOps, CATEGORIES, EMPTY, fillIn, parseOps, parseState, type Habit, type Op, type State } from '@/lib/habits';
 import { looksLikeMedicine } from '@/lib/medicines';
 import { reached } from '@/lib/milestones';
 import { addDays, dayKey, hasPattern, lately, startDay, streaks, weekly, weeksSoFar } from '@/lib/stats';
@@ -243,4 +243,21 @@ test('weekly habits are summed up by weeks that met the goal', () => {
   // A part first week counts only if it met the goal.
   expect(lately(since(habit(2, days.slice(3)), 2026, 12, 10), now)).toEqual({ done: 1, of: 2, paused: false });
   expect(lately(since(habit(2, ['2026-12-10', '2026-12-12', ...days.slice(3)]), 2026, 12, 10), now)).toEqual({ done: 2, of: 3, paused: false });
+});
+
+test('filling in the last two weeks shows the charts, and keeps everything else', () => {
+  const monday14 = new Date(2026, 11, 14);
+  const h: Habit = { ...since(habit(7, ['2026-12-29']), 2026, 12, 29), pauses: [{ from: '2026-12-20', to: '2026-12-20' }] };
+  const start = applyOps(EMPTY, [{ type: 'save', habit: h }]);
+  expect(hasPattern(h, now)).toBe(false);
+  const ops = fillIn(h, ['2026-12-17', '2026-12-26'], [], monday14);
+  expect(parseOps(ops)).toEqual(ops);
+  const [after] = applyOps(applyOps(start, ops), ops).habits;
+  expect(after).toEqual({ ...h, created: +monday14, days: { '2026-12-17': 1, '2026-12-26': 1, '2026-12-29': 1 } });
+  expect(hasPattern(after, now)).toBe(true);
+  expect(weekly(after, now, 12).counts).toEqual([1, 1, 1]);
+  // Taking them all out again leaves the other days, and never moves a start later.
+  expect(applyOps(EMPTY, [{ type: 'save', habit: after }, ...fillIn(after, [], ['2026-12-17', '2026-12-26'], monday14)]).habits[0].days).toEqual({ '2026-12-29': 1 });
+  const older = since(habit(7, []), 2026, 11, 1);
+  expect(applyOps(EMPTY, [{ type: 'save', habit: older }, ...fillIn(older, ['2026-12-17'], [], monday14)]).habits[0].created).toBe(older.created);
 });
