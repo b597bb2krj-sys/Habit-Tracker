@@ -6,6 +6,7 @@
 
 export type Theme = { bg: string; mark: string };
 export type Pause = { from: string; to?: string }; // first and last paused day; no `to` while it's still going
+export type Cheer = { n: number; unit: 'day' | 'week'; day: string }; // a streak milestone, and the day it was shown
 export type Habit = {
   id: string;
   name: string;
@@ -14,6 +15,7 @@ export type Habit = {
   created: number;
   days: Record<string, 1>; // '2026-12-29': 1
   pauses?: Pause[]; // at most one for each first day
+  cheered?: Cheer; // the last milestone shown
 };
 export type Category = { id: string; name: string };
 export type State = { version: 1; habits: Habit[]; theme: Theme | null; categories?: Category[]; order?: string[] };
@@ -25,6 +27,7 @@ export type Op =
   | { type: 'mark'; id: string; day: string; on: boolean }
   | { type: 'pause'; id: string; pause: Pause }
   | { type: 'delete-pause'; id: string; from: string }
+  | { type: 'cheer'; id: string; cheer: Cheer }
   | { type: 'category'; category: Category }
   | { type: 'delete-category'; id: string }
   | { type: 'move'; id: string; before: string | null } // just before that habit, or last
@@ -80,6 +83,8 @@ export function applyOp(s: State, op: Op): State {
           return { ...h, days: op.on ? { ...days, [op.day]: 1 } : days };
         }),
       };
+    case 'cheer':
+      return { ...s, habits: s.habits.map((h) => (h.id === op.id ? { ...h, cheered: op.cheer } : h)) };
     case 'pause':
     case 'delete-pause': {
       const from = op.type === 'pause' ? op.pause.from : op.from;
@@ -125,6 +130,8 @@ const isId = (v: unknown): v is string => typeof v === 'string' && ID.test(v) &&
 const isDay = (v: unknown): v is string => typeof v === 'string' && DAY.test(v);
 const isPause = (v: unknown): v is Pause => isObj(v) && isDay(v.from) && (v.to === undefined || (isDay(v.to) && v.to >= v.from));
 const cleanPause = ({ from, to }: Pause): Pause => (to ? { from, to } : { from });
+const isCheer = (v: unknown): v is Cheer => isObj(v) && typeof v.n === 'number' && Number.isInteger(v.n) && v.n > 0 && v.n < 10000 && (v.unit === 'day' || v.unit === 'week') && isDay(v.day);
+const cleanCheer = ({ n, unit, day }: Cheer): Cheer => ({ n, unit, day });
 const isTheme = (v: unknown): v is Theme =>
   isObj(v) && typeof v.bg === 'string' && HEX.test(v.bg) && typeof v.mark === 'string' && HEX.test(v.mark);
 const isCategory = (v: unknown): v is Category => isObj(v) && isId(v.id) && typeof v.name === 'string' && v.name.length <= MAX_CATEGORY_NAME;
@@ -137,16 +144,18 @@ function parseOp(o: unknown): Op | null {
   if (o.type === 'pause' && isId(o.id) && isPause(o.pause)) return { type: 'pause', id: o.id, pause: cleanPause(o.pause) };
   if (o.type === 'delete-pause' && isId(o.id) && isDay(o.from)) return { type: 'delete-pause', id: o.id, from: o.from };
   if ((o.type === 'move' || o.type === 'move-category') && isId(o.id) && (o.before === null || isId(o.before))) return { type: o.type, id: o.id, before: o.before };
+  if (o.type === 'cheer' && isId(o.id) && isCheer(o.cheer)) return { type: 'cheer', id: o.id, cheer: cleanCheer(o.cheer) };
   if (o.type === 'mark' && isId(o.id) && isDay(o.day) && typeof o.on === 'boolean') return { type: 'mark', id: o.id, day: o.day, on: o.on };
   if (o.type === 'theme' && isTheme(o.theme)) return { type: 'theme', theme: { bg: o.theme.bg, mark: o.theme.mark } };
   if (o.type === 'save' && isObj(o.habit)) {
-    const { id, name, goal, cat, created, days, pauses } = o.habit;
+    const { id, name, goal, cat, created, days, pauses, cheered } = o.habit;
     if (!isId(id) || typeof name !== 'string' || !name.trim() || name.length > 80) return null;
     if (typeof goal !== 'number' || !Number.isInteger(goal) || goal < 1 || goal > 7) return null;
     if (typeof cat !== 'string' || cat.length > 40 || typeof created !== 'number') return null;
     if (days !== undefined && !(isObj(days) && Object.keys(days).every(isDay))) return null;
     if (pauses !== undefined && !(Array.isArray(pauses) && pauses.length <= MAX_PAUSES && pauses.every(isPause))) return null;
-    const habit = { id, name: name.trim(), goal, cat, created, ...(pauses && { pauses: pauses.map(cleanPause) }) };
+    if (cheered !== undefined && !isCheer(cheered)) return null;
+    const habit = { id, name: name.trim(), goal, cat, created, ...(pauses && { pauses: pauses.map(cleanPause) }), ...(cheered && { cheered: cleanCheer(cheered) }) };
     return { type: 'save', habit: days ? { ...habit, days: Object.fromEntries(Object.keys(days).map((d) => [d, 1 as const])) } : habit };
   }
   return null;
@@ -161,7 +170,7 @@ export function parseOps(v: unknown): Op[] | null {
 
 /** Checks a saved file. Throws rather than let a damaged file be overwritten. */
 export function parseState(v: unknown): State {
-  if (!isObj(v) || !Array.isArray(v.habits) || !v.habits.every((h) => isObj(h) && isId(h.id) && typeof h.name === 'string' && isObj(h.days) && (h.pauses === undefined || (Array.isArray(h.pauses) && h.pauses.every(isPause)))))
+  if (!isObj(v) || !Array.isArray(v.habits) || !v.habits.every((h) => isObj(h) && isId(h.id) && typeof h.name === 'string' && isObj(h.days) && (h.pauses === undefined || (Array.isArray(h.pauses) && h.pauses.every(isPause))) && (h.cheered === undefined || isCheer(h.cheered))))
     throw new Error('The saved habits file is not readable');
   if (v.categories !== undefined && !(Array.isArray(v.categories) && v.categories.every(isCategory))) throw new Error('The saved categories are not readable');
   if (v.order !== undefined && !(Array.isArray(v.order) && v.order.every(isId))) throw new Error('The saved category order is not readable');

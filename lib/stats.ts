@@ -31,23 +31,27 @@ export const pausedDays = (h: Habit, start: Date) => (h.pauses?.length ? Array.f
  */
 export function streaks(h: Habit, now: Date) {
   const daily = h.goal === 7;
-  const unit = daily ? 'day' : 'week';
+  const unit: 'day' | 'week' = daily ? 'day' : 'week';
   const first = firstDay(h);
   const counts = (d: Date) => isOn(h, dayKey(d)) && !pauseOn(h, dayKey(d));
   let run = 0;
+  let since = ''; // the first day, or the Monday of the first week, of the current streak
   let best = 0;
   if (first) {
     const end = daily ? addDays(now, 0) : monday(now);
     for (let t = daily ? parseDay(first) : monday(parseDay(first)); t <= end; t = addDays(t, daily ? 1 : 7)) {
       const met = daily ? counts(t) : [0, 1, 2, 3, 4, 5, 6].filter((i) => counts(addDays(t, i))).length >= h.goal;
       const paused = daily ? pauseOn(h, dayKey(t)) : pausedDays(h, t);
-      if (met) run++;
+      if (met) {
+        if (!run) since = dayKey(t);
+        run++;
+      }
       // The day or week still in progress never breaks a streak.
       else if (!paused && dayKey(t) !== dayKey(end)) run = 0;
       best = Math.max(best, run);
     }
   }
-  return { current: run, best, unit };
+  return { current: run, best, unit, since } as const;
 }
 
 /** Times per week for the last `weeks` weeks, the last one being this week so far. */

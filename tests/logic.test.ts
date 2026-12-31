@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest';
 import { toCsv } from '@/lib/csv';
-import { allCategories, applyOps, EMPTY, parseOps, parseState, type Habit, type Op, type State } from '@/lib/habits';
-import { streaks, weekly } from '@/lib/stats';
+import { allCategories, applyOp, applyOps, EMPTY, parseOps, parseState, type Habit, type Op, type State } from '@/lib/habits';
+import { reached } from '@/lib/milestones';
+import { addDays, dayKey, streaks, weekly } from '@/lib/stats';
 import { BASE, THEMES, themeVars } from '@/lib/theme';
 
 const now = new Date(2026, 11, 29, 12); // a Tuesday
@@ -11,13 +12,13 @@ const habit = (goal: number, days: string[]): Habit => ({
 const save: Op = { type: 'save', habit: { id: 'a', name: 'Walk', goal: 7, cat: 'physical', created: 1 } };
 
 test('today not done yet does not break a daily streak', () => {
-  expect(streaks(habit(7, ['2026-12-27', '2026-12-28']), now)).toEqual({ current: 2, best: 2, unit: 'day' });
+  expect(streaks(habit(7, ['2026-12-27', '2026-12-28']), now)).toEqual({ current: 2, best: 2, unit: 'day', since: '2026-12-27' });
 });
 test('a missed day resets the streak but keeps the best one', () => {
   expect(streaks(habit(7, ['2026-12-20', '2026-12-21', '2026-12-22', '2026-12-29']), now)).toMatchObject({ current: 1, best: 3 });
 });
 test('weekly goals count weeks that met the goal', () => {
-  expect(streaks(habit(2, ['2026-12-15', '2026-12-16', '2026-12-22', '2026-12-27']), now)).toEqual({ current: 2, best: 2, unit: 'week' });
+  expect(streaks(habit(2, ['2026-12-15', '2026-12-16', '2026-12-22', '2026-12-27']), now)).toEqual({ current: 2, best: 2, unit: 'week', since: '2026-12-14' });
 });
 test('weekly counts end with this week, which the average leaves out', () => {
   const w = weekly(habit(7, ['2026-12-21', '2026-12-22', '2026-12-28']), now, 8);
@@ -148,4 +149,59 @@ test('categories can be moved, and new ones go last', () => {
   expect(parseState(JSON.parse(JSON.stringify(t)))).toEqual(t);
   expect(parseOps([up, { type: 'move', id: 'a', before: null }])).toHaveLength(2);
   for (const bad of [{ type: 'move', id: 'a' }, { type: 'move', id: 'a', before: 3 }, { type: 'move-category', id: '__proto__', before: null }]) expect(parseOps([bad])).toBeNull();
+});
+
+/** Crosses days off (or back on) one at a time, as the page does, and lists the milestones shown. */
+function play(h: Habit, steps: [day: string, on: boolean, today?: Date][]) {
+  let s = applyOps(EMPTY, [{ type: 'save', habit: h }]);
+  const shown: number[] = [];
+  for (const [day, on, today = new Date(`${day}T12:00`)] of steps) {
+    const before = s.habits[0];
+    s = applyOp(s, { type: 'mark', id: 'a', day, on });
+    const cheer = reached(before, s.habits[0], today);
+    if (cheer) { shown.push(cheer.n); s = applyOp(s, { type: 'cheer', id: 'a', cheer }); }
+  }
+  return { shown, habit: s.habits[0] };
+}
+const from = (start: string, n: number, step = 1) => Array.from({ length: n }, (_, i): [string, boolean] => [dayKey(addDays(new Date(`${start}T12:00`), i * step)), true]);
+
+test('daily streaks celebrate 7, 30 and 100 days, once each', () => {
+  expect(play(habit(7, []), from('2026-01-01', 6)).shown).toEqual([]);
+  expect(play(habit(7, []), from('2026-01-01', 250)).shown).toEqual([7, 30, 100]);
+  // Crossing a day off again, or filling in an earlier one, doesn't repeat it.
+  const seventh = new Date(2026, 0, 7, 12);
+  expect(play(habit(7, []), [...from('2026-01-01', 7), ['2026-01-07', false, seventh], ['2026-01-07', true, seventh], ['2026-01-03', false, seventh], ['2025-12-31', true, seventh], ['2026-01-03', true, seventh], ['2026-01-08', true]]).shown).toEqual([7]);
+});
+test('a new streak earns its milestones again', () => {
+  expect(play(habit(7, []), [...from('2026-01-01', 30), ...from('2026-02-01', 30)]).shown).toEqual([7, 30, 7, 30]);
+});
+test('milestones passed before this was added are not celebrated late', () => {
+  const old = habit(7, from('2026-01-01', 40).map(([d]) => d));
+  expect(play(old, from('2026-02-10', 5)).shown).toEqual([]);
+  expect(play(old, from('2026-02-10', 60)).shown).toEqual([100]);
+});
+test('filling in a gap shows only the highest milestone reached', () => {
+  const h = habit(7, [...from('2026-01-01', 20), ...from('2026-01-22', 15)].map(([d]) => d));
+  expect(play(h, [['2026-01-21', true, new Date(2026, 1, 5, 12)]]).shown).toEqual([30]);
+});
+test('weekly habits celebrate 4, 12 and 26 weeks', () => {
+  expect(play(habit(1, []), from('2026-01-05', 40, 7)).shown).toEqual([4, 12, 26]);
+  expect(play(habit(2, []), from('2026-01-05', 40, 7)).shown).toEqual([]);
+  // Going past the goal, or crossing the last day off again, doesn't repeat it.
+  const { habit: h, shown } = play(habit(1, []), [...from('2026-01-05', 4, 7), ['2026-01-27', true], ['2026-01-26', false], ['2026-01-27', false], ['2026-01-27', true]]);
+  expect(shown).toEqual([4]);
+  // Changing a weekly habit to a daily one starts on the daily milestones.
+  expect(play({ ...h, goal: 7 }, from('2026-01-27', 7)).shown).toEqual([7]);
+});
+test('paused days keep a streak on its way to a milestone, without a repeat', () => {
+  const h = paused(habit(7, []), { from: '2026-01-05', to: '2026-01-10' });
+  expect(play(h, [...from('2026-01-01', 4), ...from('2026-01-11', 10)]).shown).toEqual([7]);
+});
+test('the milestone shown survives edits, undo and saving, and bad ones are refused', () => {
+  const { habit: h } = play(habit(7, []), from('2026-01-01', 7));
+  expect(h.cheered).toEqual({ n: 7, unit: 'day', day: '2026-01-07' });
+  const s = applyOps(EMPTY, parseOps([{ type: 'save', habit: h }])!);
+  expect(applyOps(s, [save]).habits[0].cheered).toEqual(h.cheered);
+  expect(parseState(JSON.parse(JSON.stringify(s)))).toEqual(s);
+  for (const cheer of [null, { n: -1, unit: 'day', day: '2026-01-07' }, { n: 7, unit: 'year', day: '2026-01-07' }, { n: 7, unit: 'day', day: 'x' }]) expect(parseOps([{ type: 'cheer', id: 'a', cheer }])).toBeNull();
 });

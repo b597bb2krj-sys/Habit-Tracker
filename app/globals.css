@@ -88,3 +88,8 @@ footer{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;margin-top:16
 .grip{flex:none;width:44px;height:44px;display:grid;place-items:center;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}.held .grip{cursor:grabbing}.grip svg{width:22px;height:22px;stroke:var(--soft);stroke-width:2;stroke-linecap:round}
 .hint{margin:0 0 14px;color:var(--soft)}.loose{margin:18px 0 8px;font-size:20px;font-weight:800}
 .sr{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}
+.cheers{position:fixed;inset:auto 16px 20px;margin:auto;width:fit-content;max-width:min(520px,calc(100% - 32px));z-index:5}body:has(.toast) .cheers{bottom:92px}
+.cheer{display:flex;align-items:center;gap:18px;padding:16px 18px;background:var(--ink);color:var(--sheet);border-radius:14px;box-shadow:0 4px 24px #0007}
+.cheer strong{font-size:64px;font-weight:800;line-height:.9;letter-spacing:-.03em}.cheer div{flex:1;min-width:0;overflow-wrap:anywhere}.cheer h2{margin:0;font-size:20px;line-height:1.2}.cheer p{margin:2px 0 0;font-size:15px;line-height:1.35}.cheer button{flex:none;border-color:currentColor}
+@media(max-width:480px){.cheer{gap:12px;padding:14px}.cheer strong{font-size:44px}}
+@media(prefers-reduced-motion:no-preference){.cheer{animation:rise .35s cubic-bezier(.2,1.4,.4,1)}}@keyframes rise{from{transform:translateY(24px) scale(.95);opacity:0}}

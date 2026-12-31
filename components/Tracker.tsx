@@ -1,13 +1,15 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { allCategories, CATEGORIES, findCategory, isBuiltIn, MAX_CATEGORIES, type Habit, type Pause, type Theme } from '@/lib/habits';
+import { allCategories, applyOp, CATEGORIES, findCategory, isBuiltIn, MAX_CATEGORIES, type Cheer, type Habit, type Op, type Pause, type Theme } from '@/lib/habits';
+import { reached } from '@/lib/milestones';
 import { addDays, count, dayKey, isOn, monday, pauseOn, streaks } from '@/lib/stats';
 import { BASE, themeVars } from '@/lib/theme';
 import { account, forget } from './account';
 import { CategoryDialog, type CategoryDraft } from './CategoryDialog';
 import { Cross } from './Cross';
 import { HabitDialog, type Draft } from './HabitDialog';
+import { Milestone } from './Milestone';
 import { PauseDialog, type PauseDraft } from './PauseDialog';
 import { Reorder } from './Reorder';
 import { ThemePanel } from './ThemePanel';
@@ -92,6 +94,7 @@ export function Tracker({ demo, name }: { demo: boolean; name: string }) {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [category, setCategory] = useState<CategoryDraft | null>(null);
   const [pause, setPause] = useState<PauseDraft | null>(null);
+  const [cheer, setCheer] = useState<{ id: string; name: string; cheer: Cheer } | null>(null);
   const [moving, setMoving] = useState(false);
   const [colours, setColours] = useState(false);
   const [preview, setPreview] = useState<Theme | null>(null);
@@ -128,9 +131,20 @@ export function Tracker({ demo, name }: { demo: boolean; name: string }) {
     else create({ name: d.name, goal: d.goal, cat: d.cat });
     setDraft(null);
   }
+  // Makes a change that can lengthen a streak, and celebrates if it reached a milestone.
+  function act(h: Habit, op: Op) {
+    send(op);
+    const after = state && applyOp(state, op).habits.find((x) => x.id === h.id);
+    const won = after && reached(h, after, now);
+    if (won) {
+      send({ type: 'cheer', id: h.id, cheer: won });
+      setCheer({ id: h.id, name: h.name, cheer: won });
+    } else if (cheer?.id === h.id) setCheer(null);
+  }
   function savePause(d: PauseDraft, p: Pause) {
     if (d.old && d.old !== p.from) send({ type: 'delete-pause', id: d.id, from: d.old });
-    send({ type: 'pause', id: d.id, pause: p });
+    const h = habits.find((x) => x.id === d.id);
+    if (h) act(h, { type: 'pause', id: d.id, pause: p });
     setPause(null);
   }
   // Ends every pause covering today, so that today counts again.
@@ -151,6 +165,7 @@ export function Tracker({ demo, name }: { demo: boolean; name: string }) {
     setDraft(null);
     if (!h) return;
     send({ type: 'delete', id });
+    if (cheer?.id === id) setCheer(null);
     setDeleted({ habit: h, before: habits[habits.indexOf(h) + 1]?.id ?? null });
     clearTimeout(undoTimer.current);
     undoTimer.current = setTimeout(() => setDeleted(null), 8000);
@@ -260,7 +275,7 @@ export function Tracker({ demo, name }: { demo: boolean; name: string }) {
                             const paused = !!pauseOn(h, k);
                             return (
                               <button key={k} className={`day${k === today ? ' now' : ''}${paused ? ' paused' : ''}`} disabled={k > today || (paused && !on)} aria-pressed={on} aria-label={`${h.name}, ${show(d, long)}${paused ? ', paused' : ''}`}
-                                onClick={() => send({ type: 'mark', id: h.id, day: k, on: !on })}>
+                                onClick={() => act(h, { type: 'mark', id: h.id, day: k, on: !on })}>
                                 {on && <Cross />}
                               </button>
                             );
@@ -298,6 +313,9 @@ export function Tracker({ demo, name }: { demo: boolean; name: string }) {
           onSave={(c) => { send({ type: 'category', category: { id: c.id ?? crypto.randomUUID(), name: c.name } }); setCategory(null); }}
           onDelete={(id) => { send({ type: 'delete-category', id }); setCategory(null); }} />
       )}
+      <div className="cheers" role="status">
+        {cheer && <Milestone key={`${cheer.id} ${cheer.cheer.n}`} name={cheer.name} cheer={cheer.cheer} onClose={() => setCheer(null)} />}
+      </div>
       {deleted && (
         <div className="toast" role="status">
           <span>Habit deleted</span>
