@@ -14,6 +14,7 @@ import { Milestone } from './Milestone';
 import { PauseDialog, type PauseDraft } from './PauseDialog';
 import { Reorder } from './Reorder';
 import { ThemePanel } from './ThemePanel';
+import { useAutoUpdate } from './useAutoUpdate';
 import { useHabits } from './useHabits';
 import { WeeklyCharts } from './WeeklyCharts';
 
@@ -89,8 +90,8 @@ function Details({ h, now, onEdit, onPause, onRestart }: { h: Habit; now: Date; 
   );
 }
 
-export function Tracker({ demo, name }: { demo: boolean; name: string }) {
-  const { state, problem, unsaved, send } = useHabits(demo, name);
+export function Tracker({ demo, name, version }: { demo: boolean; name: string; version: string }) {
+  const { state, problem, unsaved, latest, send } = useHabits(demo, name);
   const now = useToday();
   const [week, setWeek] = useState(0);
   const [open, setOpen] = useState<string | null>(null);
@@ -104,6 +105,7 @@ export function Tracker({ demo, name }: { demo: boolean; name: string }) {
   const [preview, setPreview] = useState<Theme | null>(null);
   const [deleted, setDeleted] = useState<{ habit: Habit; before: string | null } | null>(null);
   const undoTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useAutoUpdate(version, latest, unsaved || colours || moving || !!deleted || !!cheer);
   const theme = preview ?? state?.theme;
   useTheme(theme);
 

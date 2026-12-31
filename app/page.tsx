@@ -3,12 +3,13 @@ import { SignIn } from '@/components/SignIn';
 import { Tracker } from '@/components/Tracker';
 import { COOKIE, sessionUser } from '@/lib/auth';
 import { mode } from '@/lib/mode';
+import { version } from '@/lib/version';
 
 export const dynamic = 'force-dynamic';
 
 export default async function Page() {
   const m = mode();
-  if (m === 'demo') return <Tracker demo name="" />;
+  if (m === 'demo') return <Tracker demo name="" version="" />;
   if (m === 'setup')
     return (
       <main>
@@ -17,5 +18,5 @@ export default async function Page() {
       </main>
     );
   const user = await sessionUser((await cookies()).get(COOKIE)?.value);
-  return user ? <Tracker demo={false} name={user.username} /> : <SignIn />;
+  return user ? <Tracker demo={false} name={user.username} version={version()} /> : <SignIn />;
 }

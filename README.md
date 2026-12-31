@@ -111,6 +111,7 @@ Rolling back changes the app, not anyone's habits. To keep that safe, only ever 
 | `lib/habits.ts` | Data model, and every change that can be made to it |
 | `components/Reorder.tsx` | Moving habits and categories up and down |
 | `components/FillInDialog.tsx` | Filling in the two weeks before someone joined |
+| `components/useAutoUpdate.ts` | Loads the newest version when someone comes back to the app |
 | `components/PauseDialog.tsx` | Pausing a habit. The streak rules are in `lib/stats.ts` |
 | `lib/stats.ts` | Streaks and weekly counts |
 | `lib/medicines.ts` | Spots habit habit and category names that look like medication, for the note before they're saved |

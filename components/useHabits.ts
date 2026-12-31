@@ -5,14 +5,14 @@ import { applyOps, EMPTY, parseState, type Op, type State } from '@/lib/habits';
 const DEMO_KEY = 'habit-demo';
 export type Problem = 'signin' | 'unavailable' | 'invalid' | null;
 
-async function request(name: string, ops?: Op[]): Promise<{ state?: State; problem: Problem }> {
+async function request(name: string, ops?: Op[]): Promise<{ state?: State; problem: Problem; version?: string }> {
   try {
     const res = await fetch('/api/habits', {
       headers: { 'Content-Type': 'application/json', 'X-User': name },
       ...(ops && { method: 'POST', body: JSON.stringify({ ops }) }),
     });
     const body = await res.json();
-    return res.ok ? { state: body, problem: null } : { problem: body.error ?? 'unavailable' };
+    return res.ok ? { state: body, problem: null, version: res.headers.get('x-version') ?? '' } : { problem: body.error ?? 'unavailable' };
   } catch {
     return { problem: 'unavailable' };
   }
@@ -23,6 +23,7 @@ export function useHabits(demo: boolean, name: string) {
   const [saved, setSaved] = useState<State | null>(null);
   const [pending, setPending] = useState<Op[]>([]);
   const [problem, setProblem] = useState<Problem>(null);
+  const [latest, setLatest] = useState<{ version: string } | null>(null);
   const queue = useRef<Op[]>([]);
   const busy = useRef(false);
   const retry = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -36,7 +37,7 @@ export function useHabits(demo: boolean, name: string) {
     let next: Problem = null;
     do {
       const batch = queue.current.slice(0, 500);
-      const { state, problem } = await request(name, batch.length ? batch : undefined);
+      const { state, problem, version } = await request(name, batch.length ? batch : undefined);
       next = problem;
       if (state || problem === 'invalid') {
         // A rejected batch would be rejected again, so drop it.
@@ -44,6 +45,7 @@ export function useHabits(demo: boolean, name: string) {
         setPending(queue.current);
       }
       if (state) setSaved(state);
+      if (version) setLatest({ version });
     } while (!next && queue.current.length);
     setProblem(next);
     busy.current = false;
@@ -84,5 +86,5 @@ export function useHabits(demo: boolean, name: string) {
   }, [demo, sync]);
 
   const state = useMemo(() => saved && applyOps(saved, pending), [saved, pending]);
-  return { state, loaded, problem, unsaved: pending.length > 0, send };
+  return { state, loaded, problem, unsaved: pending.length > 0, latest, send };
 }
