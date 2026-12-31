@@ -9,6 +9,7 @@ import { CategoryDialog, type CategoryDraft } from './CategoryDialog';
 import { Cross } from './Cross';
 import { HabitDialog, type Draft } from './HabitDialog';
 import { PauseDialog, type PauseDraft } from './PauseDialog';
+import { Reorder } from './Reorder';
 import { ThemePanel } from './ThemePanel';
 import { useHabits } from './useHabits';
 import { WeeklyCharts } from './WeeklyCharts';
@@ -91,9 +92,10 @@ export function Tracker({ demo, name }: { demo: boolean; name: string }) {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [category, setCategory] = useState<CategoryDraft | null>(null);
   const [pause, setPause] = useState<PauseDraft | null>(null);
+  const [moving, setMoving] = useState(false);
   const [colours, setColours] = useState(false);
   const [preview, setPreview] = useState<Theme | null>(null);
-  const [deleted, setDeleted] = useState<Habit | null>(null);
+  const [deleted, setDeleted] = useState<{ habit: Habit; before: string | null } | null>(null);
   const undoTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const theme = preview ?? state?.theme;
   useTheme(theme);
@@ -149,7 +151,7 @@ export function Tracker({ demo, name }: { demo: boolean; name: string }) {
     setDraft(null);
     if (!h) return;
     send({ type: 'delete', id });
-    setDeleted(h);
+    setDeleted({ habit: h, before: habits[habits.indexOf(h) + 1]?.id ?? null });
     clearTimeout(undoTimer.current);
     undoTimer.current = setTimeout(() => setDeleted(null), 8000);
   }
@@ -172,6 +174,7 @@ export function Tracker({ demo, name }: { demo: boolean; name: string }) {
         </div>
         <div className="acts">
           <button aria-expanded={colours} disabled={!state} onClick={() => setColours(!colours)}>Colours</button>
+          {(habits.length > 0 || own.length > 0) && <button onClick={() => setMoving(!moving)}>{moving ? 'Done' : 'Reorder'}</button>}
           <button className="main" disabled={!state} onClick={() => setDraft({ name: '', goal: 7, cat: 'physical' })}>Add habit</button>
         </div>
       </header>
@@ -190,7 +193,14 @@ export function Tracker({ demo, name }: { demo: boolean; name: string }) {
         <ThemePanel theme={theme ?? BASE} onPreview={setPreview} onSave={(t) => { send({ type: 'theme', theme: t }); setPreview(null); }} onDone={() => setColours(false)} />
       )}
 
-      {state && (
+      {state && moving && (habits.length > 0 || own.length > 0) && (
+        <section className="sheet" aria-labelledby="reorder-title">
+          <div className="nav"><h2 id="reorder-title">Reorder</h2></div>
+          <Reorder groups={groups} onHabit={(id, before) => send({ type: 'move', id, before })} onCategory={(id, before) => send({ type: 'move-category', id, before })} />
+          <button className="addcat" onClick={() => { setMoving(false); scrollTo(0, 0); }}>Done</button>
+        </section>
+      )}
+      {state && !(moving && (habits.length > 0 || own.length > 0)) && (
         <section className="sheet">
           <div className="nav">
             <h2>{show(days[0], short)} to {show(days[6], short)}</h2>
@@ -291,7 +301,7 @@ export function Tracker({ demo, name }: { demo: boolean; name: string }) {
       {deleted && (
         <div className="toast" role="status">
           <span>Habit deleted</span>
-          <button onClick={() => { send({ type: 'save', habit: deleted }); setDeleted(null); }}>Undo</button>
+          <button onClick={() => { send({ type: 'save', habit: deleted.habit }); send({ type: 'move', id: deleted.habit.id, before: deleted.before }); setDeleted(null); }}>Undo</button>
         </div>
       )}
     </main>

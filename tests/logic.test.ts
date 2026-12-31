@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { toCsv } from '@/lib/csv';
-import { applyOps, EMPTY, parseOps, parseState, type Habit, type Op } from '@/lib/habits';
+import { allCategories, applyOps, EMPTY, parseOps, parseState, type Habit, type Op, type State } from '@/lib/habits';
 import { streaks, weekly } from '@/lib/stats';
 import { BASE, THEMES, themeVars } from '@/lib/theme';
 
@@ -120,4 +120,32 @@ test('pausing is safe to repeat, never touches crossed-off days, and survives ed
   const gone = applyOps(s, [{ type: 'delete-pause', id: 'a', from: '2026-12-20' }]).habits[0];
   expect(gone).toMatchObject({ days: { '2026-12-21': 1 }, pauses: [] });
   for (const p of [{}, { from: 'x' }, { from: '2026-12-20', to: '2026-12-19' }, { from: '2026-12-20', to: null }]) expect(parseOps([{ type: 'pause', id: 'a', pause: p }])).toBeNull();
+});
+
+test('habits can be moved, safely and without changing anything else in them', () => {
+  const add = (id: string): Op => ({ type: 'save', habit: { ...save.habit, id, name: id } });
+  const s = applyOps(EMPTY, [add('a'), add('b'), add('c'), { type: 'mark', id: 'c', day: '2026-12-29', on: true }]);
+  const ids = (ops: Op[]) => applyOps(s, ops).habits.map((h) => h.id).join('');
+  const up: Op = { type: 'move', id: 'c', before: 'a' };
+  expect(ids([up])).toBe('cab');
+  expect(ids([up, up])).toBe('cab');
+  expect(ids([{ type: 'move', id: 'a', before: null }])).toBe('bca');
+  // A habit deleted on another device doesn't cause trouble.
+  for (const op of [{ type: 'move', id: 'gone', before: 'a' }, { type: 'move', id: 'a', before: 'gone' }, { type: 'move', id: 'a', before: 'a' }] as Op[]) expect(applyOps(s, [op])).toEqual(s);
+  const moved = applyOps(s, [up]).habits;
+  expect([...moved].sort((x, y) => (x.id < y.id ? -1 : 1))).toEqual(s.habits);
+});
+test('categories can be moved, and new ones go last', () => {
+  const own = (id: string): Op => ({ type: 'category', category: { id, name: id } });
+  const order = (s: State) => allCategories(s).map((c) => c.id);
+  const s = applyOps(EMPTY, [own('c1'), own('c2')]);
+  expect(order(s)).toEqual(['physical', 'spiritual', 'connection', 'c1', 'c2']);
+  const up: Op = { type: 'move-category', id: 'c2', before: 'physical' };
+  const t = applyOps(s, [up, up, own('c3')]);
+  expect(order(t)).toEqual(['c2', 'physical', 'spiritual', 'connection', 'c1', 'c3']);
+  expect(t.categories!.map((c) => c.id)).toEqual(['c1', 'c2', 'c3']);
+  expect(order(applyOps(t, [{ type: 'delete-category', id: 'c2' }]))).toEqual(['physical', 'spiritual', 'connection', 'c1', 'c3']);
+  expect(parseState(JSON.parse(JSON.stringify(t)))).toEqual(t);
+  expect(parseOps([up, { type: 'move', id: 'a', before: null }])).toHaveLength(2);
+  for (const bad of [{ type: 'move', id: 'a' }, { type: 'move', id: 'a', before: 3 }, { type: 'move-category', id: '__proto__', before: null }]) expect(parseOps([bad])).toBeNull();
 });

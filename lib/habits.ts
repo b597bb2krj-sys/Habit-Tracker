@@ -16,7 +16,8 @@ export type Habit = {
   pauses?: Pause[]; // at most one for each first day
 };
 export type Category = { id: string; name: string };
-export type State = { version: 1; habits: Habit[]; theme: Theme | null; categories?: Category[] }; // categories: the person's own
+export type State = { version: 1; habits: Habit[]; theme: Theme | null; categories?: Category[]; order?: string[] };
+// habits: in the person's order. categories: the person's own. order: the ids of all categories, once they've moved any
 
 export type Op =
   | { type: 'save'; habit: Omit<Habit, 'days'> & { days?: Habit['days'] } }
@@ -26,6 +27,8 @@ export type Op =
   | { type: 'delete-pause'; id: string; from: string }
   | { type: 'category'; category: Category }
   | { type: 'delete-category'; id: string }
+  | { type: 'move'; id: string; before: string | null } // just before that habit, or last
+  | { type: 'move-category'; id: string; before: string | null }
   | { type: 'theme'; theme: Theme };
 
 export const CATEGORIES = [
@@ -41,8 +44,20 @@ export const MAX_CATEGORIES = 30;
 export const MAX_CATEGORY_NAME = 40;
 
 export const isBuiltIn = (id: string) => CATEGORIES.some((c) => c.id === id);
-/** The built-in categories, then the person's own. */
-export const allCategories = (s: State | null): Category[] => [...CATEGORIES, ...(s?.categories ?? [])];
+/** Every category in the person's order. Any they haven't placed come last: built-in ones, then their own. */
+export function allCategories(s: State | null): Category[] {
+  const all: Category[] = [...CATEGORIES, ...(s?.categories ?? [])];
+  const place = (c: Category) => { const i = s?.order?.indexOf(c.id) ?? -1; return i < 0 ? all.length + MAX_CATEGORIES : i; };
+  return s?.order ? all.sort((a, b) => place(a) - place(b)) : all;
+}
+/** Does nothing if either one has gone, for example because it was deleted on another device. */
+function moveBefore<T extends { id: string }>(list: T[], id: string, before: string | null): T[] {
+  const item = list.find((x) => x.id === id);
+  if (!item || id === before || (before !== null && !list.some((x) => x.id === before))) return list;
+  const rest = list.filter((x) => x !== item);
+  const at = before === null ? rest.length : rest.findIndex((x) => x.id === before);
+  return [...rest.slice(0, at), item, ...rest.slice(at)];
+}
 export const findCategory = (list: Category[], name: string) => list.find((c) => c.name.toLowerCase() === name.trim().toLowerCase());
 
 /** Applying the same op twice gives the same result, so retries are safe. */
@@ -89,8 +104,12 @@ export function applyOp(s: State, op: Op): State {
     case 'delete-category': {
       // Its habits stay, with no category.
       if (!s.categories?.some((c) => c.id === op.id)) return s;
-      return { ...s, categories: s.categories.filter((c) => c.id !== op.id), habits: s.habits.map((h) => (h.cat === op.id ? { ...h, cat: '' } : h)) };
+      return { ...s, ...(s.order && { order: s.order.filter((id) => id !== op.id) }), categories: s.categories.filter((c) => c.id !== op.id), habits: s.habits.map((h) => (h.cat === op.id ? { ...h, cat: '' } : h)) };
     }
+    case 'move':
+      return { ...s, habits: moveBefore(s.habits, op.id, op.before) };
+    case 'move-category':
+      return { ...s, order: moveBefore(allCategories(s), op.id, op.before).map((c) => c.id) };
     case 'theme':
       return { ...s, theme: op.theme };
   }
@@ -117,6 +136,7 @@ function parseOp(o: unknown): Op | null {
   if (o.type === 'category' && isCategory(o.category) && o.category.name.trim()) return { type: 'category', category: { id: o.category.id, name: o.category.name.trim() } };
   if (o.type === 'pause' && isId(o.id) && isPause(o.pause)) return { type: 'pause', id: o.id, pause: cleanPause(o.pause) };
   if (o.type === 'delete-pause' && isId(o.id) && isDay(o.from)) return { type: 'delete-pause', id: o.id, from: o.from };
+  if ((o.type === 'move' || o.type === 'move-category') && isId(o.id) && (o.before === null || isId(o.before))) return { type: o.type, id: o.id, before: o.before };
   if (o.type === 'mark' && isId(o.id) && isDay(o.day) && typeof o.on === 'boolean') return { type: 'mark', id: o.id, day: o.day, on: o.on };
   if (o.type === 'theme' && isTheme(o.theme)) return { type: 'theme', theme: { bg: o.theme.bg, mark: o.theme.mark } };
   if (o.type === 'save' && isObj(o.habit)) {
@@ -144,5 +164,6 @@ export function parseState(v: unknown): State {
   if (!isObj(v) || !Array.isArray(v.habits) || !v.habits.every((h) => isObj(h) && isId(h.id) && typeof h.name === 'string' && isObj(h.days) && (h.pauses === undefined || (Array.isArray(h.pauses) && h.pauses.every(isPause)))))
     throw new Error('The saved habits file is not readable');
   if (v.categories !== undefined && !(Array.isArray(v.categories) && v.categories.every(isCategory))) throw new Error('The saved categories are not readable');
+  if (v.order !== undefined && !(Array.isArray(v.order) && v.order.every(isId))) throw new Error('The saved category order is not readable');
   return { ...v, version: 1, habits: v.habits as Habit[], theme: isTheme(v.theme) ? v.theme : null };
 }
