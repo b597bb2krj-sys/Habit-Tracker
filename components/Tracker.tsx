@@ -46,7 +46,14 @@ function useTheme(theme: Theme | null | undefined) {
     const vars = Object.entries(themeVars(t ?? BASE));
     const { style } = document.documentElement;
     vars.forEach(([k, v]) => style.setProperty(k, v));
-    return () => vars.forEach(([k]) => style.removeProperty(k));
+    // Matches the colour around the phone's clock and battery to the person's own colours.
+    const metas = [...document.querySelectorAll<HTMLMetaElement>('meta[name=theme-color]')];
+    const before = metas.map((m) => m.content);
+    if (vars.length) metas.forEach((m) => { m.content = getComputedStyle(document.body).backgroundColor; });
+    return () => {
+      vars.forEach(([k]) => style.removeProperty(k));
+      metas.forEach((m, i) => { m.content = before[i]; });
+    };
   }, [theme]);
 }
 
