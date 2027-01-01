@@ -1,6 +1,7 @@
 /* The Sunrise look: the icon's navy, cream and orange. Other looks replace these, in lib/theme.ts.
-   --pi: text on the page. --mark: charts. --done and --dot: a finished day's square, and its dot. */
-:root{color-scheme:light dark;--bg:light-dark(#27346f,#12183a);--pi:#fff3e6;--ink:light-dark(#1c2450,#fff3e6);--sheet:light-dark(#fff3e6,#1e2856);--cell:light-dark(#f1dfcc,#303c75);--soft:light-dark(#665a5e,#bcc3e2);--red:light-dark(#c81e12,#ff8a75);--mark:light-dark(#c9501f,#ff9468);--done:light-dark(#27346f,#0f1533);--dot:#ff9468}
+   --pi: text on the page. --mark: charts. --done and --dot: a finished day's square, and its dot.
+   --lift: fills plain buttons in the dark, so they stand out. */
+:root{color-scheme:light dark;--bg:light-dark(#27346f,#12183a);--pi:#fff3e6;--ink:light-dark(#1c2450,#fff3e6);--sheet:light-dark(#fff3e6,#1e2856);--cell:light-dark(#f1dfcc,#3f4d93);--soft:light-dark(#665a5e,#bcc3e2);--red:light-dark(#c81e12,#ff8a75);--mark:light-dark(#c9501f,#ff9468);--done:light-dark(#27346f,#0f1533);--dot:#ff9468;--lift:light-dark(transparent,#7f96ff4d)}
 /* Chosen in Colours. This has to be a rule here: the build rewrites light-dark() for older phones, and only sees colour schemes set in this file. */
 :root[data-look=day]{color-scheme:light}:root[data-look=night]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -10,7 +11,7 @@ header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end
 h1{margin:0;font-size:clamp(34px,7vw,52px);line-height:1.05;font-weight:850;font-stretch:115%;letter-spacing:-.02em}
 p{margin:6px 0 0}
 button,input,select{font:inherit;color:inherit;min-height:44px;border-radius:8px}
-button{cursor:pointer;border:2px solid var(--ink);background:transparent;padding:0 16px;font-weight:650}
+button{cursor:pointer;border:2px solid var(--ink);background:var(--lift);padding:0 16px;font-weight:650}
 button:disabled{cursor:default;opacity:.35}
 .main{background:var(--pi);color:var(--bg)}
 header,footer{color:var(--pi)}header button{border-color:var(--pi)}header .acts{margin:0}
@@ -23,7 +24,7 @@ dialog .main{background:var(--ink);color:var(--sheet)}
 .sw i{width:28px;height:28px;border-radius:6px;display:grid;place-items:center;border:1px solid var(--soft)}
 .sw svg{width:18px;height:18px}
 .sw [aria-pressed=true]{background:var(--ink);color:var(--sheet)}
-.theme h3{margin:0;font-size:16px}
+.theme h3{margin:0;font-size:16px}.theme .acts{margin-top:18px}
 .pick{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end}.pick label{margin:0;flex:1 1 130px}.pick input{padding:4px;cursor:pointer}
 :focus-visible{outline:3px solid var(--ink);outline-offset:2px}header :focus-visible{outline-color:var(--pi)}
 .sheet{background:var(--sheet);border-radius:14px;padding:clamp(12px,3vw,28px)}
@@ -31,7 +32,7 @@ dialog .main{background:var(--ink);color:var(--sheet)}
 .nav h2{margin:0;flex:1;font-size:20px;line-height:1.2}
 .nav button{padding:0 14px}
 .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,400px);gap:8px 20px;align-items:center;padding:14px 0;border-top:2px solid var(--cell)}
-.name{border:0;padding:0;text-align:start;display:block;width:100%}
+.name{border:0;background:none;padding:0;text-align:start;display:block;width:100%}
 .name b{display:block;font-size:18px;line-height:1.25;overflow-wrap:anywhere}
 .name span{font-weight:450;font-size:14px;color:var(--soft)}
 .days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}

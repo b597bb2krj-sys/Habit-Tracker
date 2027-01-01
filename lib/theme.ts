@@ -43,9 +43,9 @@ export function themeVars(t: Theme): Record<string, string> {
   const white = [255, 255, 255];
   const marks = (light: RGB, dark: RGB) => both(css(readable(mark, light, [0, 0, 0])), css(readable(mark, dark, white)));
   // Sunrise with other dots. These are --cell, then --done, in globals.css.
-  if (t.bg === BASE.bg) return { '--mark': marks(rgb('#f1dfcc'), rgb('#303c75')), '--dot': both(css(readable(mark, rgb('#27346f'), white)), css(readable(mark, rgb('#0f1533'), white))) };
+  if (t.bg === BASE.bg) return { '--mark': marks(rgb('#f1dfcc'), rgb('#3f4d93')), '--dot': both(css(readable(mark, rgb('#27346f'), white)), css(readable(mark, rgb('#0f1533'), white))) };
   // On any other page, finished days have a plain square.
-  const plain = { '--done': 'var(--cell)', '--dot': 'var(--mark)', '--red': both('#d92316', '#ff6a50') };
+  const plain = { '--done': 'var(--cell)', '--dot': 'var(--mark)', '--red': both('#d92316', '#ff6a50'), '--lift': both('transparent', '#ffffff2b') };
   if (t.bg === YELLOW.bg) return {
     ...plain,
     '--bg': both(YELLOW.bg, '#1c1708'),

@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef } from 'react';
 import type { Look, Theme } from '@/lib/habits';
-import { THEMES } from '@/lib/theme';
+import { BASE, THEMES } from '@/lib/theme';
 import { Dot } from './Dot';
 
 const LOOKS: [Look, string][] = [['auto', 'Match my phone'], ['day', 'Light'], ['night', 'Dark']];
@@ -24,6 +24,7 @@ export function ThemePanel({ theme, look, onLook, onPreview, onSave, onDone }: {
     timer.current = setTimeout(flush, 500);
   };
   useEffect(() => flush, []);
+  const usual = (t: Theme) => t.bg === BASE.bg && t.mark === BASE.mark;
   return (
     <section className="sheet theme" aria-label="Colours">
       <h2>Pick your colours</h2>
@@ -35,14 +36,17 @@ export function ThemePanel({ theme, look, onLook, onPreview, onSave, onDone }: {
       <div className="sw">
         {THEMES.map(({ name, bg, mark }) => (
           <button key={name} aria-pressed={bg === theme.bg && mark === theme.mark} onClick={() => pick({ bg, mark })}>
-            <i style={{ background: bg }}><Dot fill={mark} /></i>{name}
+            <i style={{ background: bg }}><Dot fill={mark} /></i>{usual({ bg, mark }) ? `${name} (default)` : name}
           </button>
         ))}
       </div>
       <div className="pick">
         <label>Page<input type="color" value={theme.bg} onChange={(e) => pick({ ...theme, bg: e.target.value })} /></label>
         <label>Dots<input type="color" value={theme.mark} onChange={(e) => pick({ ...theme, mark: e.target.value })} /></label>
-        <button onClick={onDone}>Done</button>
+      </div>
+      <div className="acts">
+        <button className="main" onClick={onDone}>Done</button>
+        <button disabled={usual(theme) && look === 'auto'} onClick={() => { pick(BASE); onLook('auto'); }}>Reset to default</button>
       </div>
     </section>
   );
