@@ -4,7 +4,7 @@ import type { Look, Theme } from '@/lib/habits';
 import { THEMES } from '@/lib/theme';
 import { Dot } from './Dot';
 
-const LOOKS: [Look, string][] = [['auto', 'Match my phone'], ['day', 'Day'], ['night', 'Night']];
+const LOOKS: [Look, string][] = [['auto', 'Match my phone'], ['day', 'Light'], ['night', 'Dark']];
 
 export function ThemePanel({ theme, look, onLook, onPreview, onSave, onDone }: { theme: Theme; look: Look; onLook: (l: Look) => void; onPreview: (t: Theme) => void; onSave: (t: Theme) => void; onDone: () => void }) {
   // Dragging in a colour picker fires many events: show each, save the last.
@@ -27,7 +27,7 @@ export function ThemePanel({ theme, look, onLook, onPreview, onSave, onDone }: {
   return (
     <section className="sheet theme" aria-label="Colours">
       <h2>Pick your colours</h2>
-      <h3 id="look-title">Day or night</h3>
+      <h3 id="look-title">Light or dark</h3>
       <div className="sw" role="group" aria-labelledby="look-title">
         {LOOKS.map(([id, name]) => <button key={id} className="look" aria-pressed={look === id} onClick={() => onLook(id)}>{name}</button>)}
       </div>
