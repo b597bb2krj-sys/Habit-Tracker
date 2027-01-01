@@ -1,6 +1,6 @@
 # Habit tracker
 
-Cross off habits each day, keep streaks, see weekly charts, pick your own colours. Next.js on Vercel, with usernames and passwords, and a Postgres database.
+Mark off habits each day, keep streaks, see weekly charts, pick your own colours. Next.js on Vercel, with usernames and passwords, and a Postgres database.
 
 ## Who can see what
 

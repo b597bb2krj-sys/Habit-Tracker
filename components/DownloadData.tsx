@@ -32,7 +32,7 @@ export function DownloadData({ name }: { name: string }) {
   return (
     <section className="sheet">
       <h2>Download my data</h2>
-      <p>Get a copy of your habits, categories and every day you&apos;ve crossed off. The file opens in Excel, Google Sheets or Numbers.</p>
+      <p>Get a copy of your habits, categories and every day you&apos;ve done. The file opens in Excel, Google Sheets or Numbers.</p>
       <button className="main" disabled={busy} onClick={download}>{busy ? 'One moment…' : 'Download my data'}</button>
       {message.text && <p className={message.ok ? 'after' : 'error after'} role={message.ok ? 'status' : 'alert'}>{message.text}</p>}
     </section>

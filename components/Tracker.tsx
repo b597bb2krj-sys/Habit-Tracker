@@ -4,10 +4,10 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { allCategories, applyOps, CATEGORIES, fillIn, findCategory, isBuiltIn, MAX_CATEGORIES, type Cheer, type Habit, type Op, type Pause, type Theme } from '@/lib/habits';
 import { reached } from '@/lib/milestones';
 import { addDays, count, dayKey, hasPattern, isOn, monday, pauseOn, startDay, streaks, weeksSoFar } from '@/lib/stats';
-import { BASE, themeVars } from '@/lib/theme';
+import { current, themeVars } from '@/lib/theme';
 import { account, forget } from './account';
 import { CategoryDialog, type CategoryDraft } from './CategoryDialog';
-import { Cross } from './Cross';
+import { Dot } from './Dot';
 import { FillInDialog, type Filled } from './FillInDialog';
 import { HabitDialog, type Draft } from './HabitDialog';
 import { HomeScreen } from './HomeScreen';
@@ -44,7 +44,7 @@ function useTheme(theme: Theme | null | undefined) {
       if (t === undefined) t = JSON.parse(localStorage.getItem(THEME_KEY) ?? 'null');
       else localStorage.setItem(THEME_KEY, JSON.stringify(t));
     } catch {}
-    const vars = Object.entries(themeVars(t ?? BASE));
+    const vars = Object.entries(themeVars(current(t)));
     const { style } = document.documentElement;
     vars.forEach(([k, v]) => style.setProperty(k, v));
     // Matches the colour around the phone's clock and battery to the person's own colours.
@@ -226,7 +226,7 @@ export function Tracker({ demo, name, version }: { demo: boolean; name: string; 
       {problem === 'invalid' && <p className="note" role="alert">That change couldn&apos;t be saved. Reload the page and try again.</p>}
 
       {colours && (
-        <ThemePanel theme={theme ?? BASE} onPreview={setPreview} onSave={(t) => { send({ type: 'theme', theme: t }); setPreview(null); }} onDone={() => setColours(false)} />
+        <ThemePanel theme={current(theme)} onPreview={setPreview} onSave={(t) => { send({ type: 'theme', theme: t }); setPreview(null); }} onDone={() => setColours(false)} />
       )}
 
       {state && moving && (habits.length > 0 || own.length > 0) && (
@@ -247,7 +247,7 @@ export function Tracker({ demo, name, version }: { demo: boolean; name: string; 
 
           {!habits.length && !own.length ? (
             <div className="empty">
-              <h3>Pick a first habit and cross off today</h3>
+              <h3>Pick a first habit and mark today as done</h3>
               <p>Start with one of these, or add your own.</p>
               {CATEGORIES.map((c) => (
                 <div key={c.id}>
@@ -297,7 +297,7 @@ export function Tracker({ demo, name, version }: { demo: boolean; name: string; 
                             return (
                               <button key={k} className={`day${k === today ? ' now' : ''}${paused ? ' paused' : ''}`} disabled={k > today || (paused && !on)} aria-pressed={on} aria-label={`${h.name}, ${show(d, long)}${paused ? ', paused' : ''}`}
                                 onClick={() => act(h, { type: 'mark', id: h.id, day: k, on: !on })}>
-                                {on && <Cross />}
+                                {on && <Dot />}
                               </button>
                             );
                           })}

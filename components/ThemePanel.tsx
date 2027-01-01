@@ -2,7 +2,7 @@
 import { useEffect, useRef } from 'react';
 import type { Theme } from '@/lib/habits';
 import { THEMES } from '@/lib/theme';
-import { Cross } from './Cross';
+import { Dot } from './Dot';
 
 export function ThemePanel({ theme, onPreview, onSave, onDone }: { theme: Theme; onPreview: (t: Theme) => void; onSave: (t: Theme) => void; onDone: () => void }) {
   // Dragging in a colour picker fires many events: show each, save the last.
@@ -28,13 +28,13 @@ export function ThemePanel({ theme, onPreview, onSave, onDone }: { theme: Theme;
       <div className="sw">
         {THEMES.map(({ name, bg, mark }) => (
           <button key={name} aria-pressed={bg === theme.bg && mark === theme.mark} onClick={() => pick({ bg, mark })}>
-            <i style={{ background: bg }}><Cross stroke={mark} /></i>{name}
+            <i style={{ background: bg }}><Dot fill={mark} /></i>{name}
           </button>
         ))}
       </div>
       <div className="pick">
         <label>Page<input type="color" value={theme.bg} onChange={(e) => pick({ ...theme, bg: e.target.value })} /></label>
-        <label>Crosses<input type="color" value={theme.mark} onChange={(e) => pick({ ...theme, mark: e.target.value })} /></label>
+        <label>Dots<input type="color" value={theme.mark} onChange={(e) => pick({ ...theme, mark: e.target.value })} /></label>
         <button onClick={onDone}>Done</button>
       </div>
     </section>

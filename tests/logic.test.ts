@@ -4,7 +4,7 @@ import { allCategories, applyOp, applyOps, CATEGORIES, EMPTY, fillIn, parseOps, 
 import { looksLikeMedicine } from '@/lib/medicines';
 import { reached } from '@/lib/milestones';
 import { addDays, dayKey, hasPattern, lately, patternFrom, startDay, streaks, weekly, weeksSoFar } from '@/lib/stats';
-import { BASE, THEMES, themeVars } from '@/lib/theme';
+import { BASE, current, THEMES, themeVars } from '@/lib/theme';
 
 const now = new Date(2026, 11, 29, 12); // a Tuesday
 const habit = (goal: number, days: string[]): Habit => ({
@@ -294,4 +294,13 @@ test('milestones saved the old way are still remembered', () => {
   // Today isn't done yet, so the streak ends yesterday and the old note says today.
   const h: Habit = { ...habit(7, from('2026-12-22', 7).map(([d]) => d)), cheered: { n: 7, unit: 'day', day: '2026-12-29' } };
   expect(play(h, on([['2026-12-28', false], ['2026-12-28', true], ['2026-12-29', true]], now)).shown).toEqual([]);
+});
+
+test('dots are green unless someone chose another colour', () => {
+  expect(current(null)).toBe(BASE);
+  expect(current({ bg: '#ffd02e', mark: '#d92316' })).toBe(BASE); // the old Yellow
+  const sky = THEMES.find((t) => t.name === 'Sky')!;
+  expect(current(sky)).toBe(sky);
+  // Other dots on the usual page change only the dots.
+  expect(Object.keys(themeVars({ bg: BASE.bg, mark: '#0b4fd6' }))).toEqual(['--mark']);
 });

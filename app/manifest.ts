@@ -6,7 +6,7 @@ export default function manifest(): MetadataRoute.Manifest {
     id: '/',
     name: 'Habit tracker',
     short_name: 'Habits', // fits under the icon
-    description: 'Cross off your habits each day and keep the streak going.',
+    description: 'Mark off your habits each day and keep the streak going.',
     start_url: '/',
     scope: '/',
     display: 'standalone', // full screen, without the browser bar

@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 
 export const metadata: Metadata = {
   title: 'Habit tracker',
-  description: "Cross off your habits each day and keep the streak going. Other people using the app can't see your habits.",
+  description: "Mark off your habits each day and keep the streak going. Other people using the app can't see your habits.",
   // On an iPhone home screen: its name, and opening without the browser bar.
   appleWebApp: { capable: true, title: 'Habits', statusBarStyle: 'default' },
 };

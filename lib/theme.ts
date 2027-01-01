@@ -1,6 +1,8 @@
 import type { Theme } from './habits';
 
-export const BASE: Theme = { bg: '#ffd02e', mark: '#d92316' };
+export const BASE: Theme = { bg: '#ffd02e', mark: '#17894a' };
+/** The saved theme, or the base one. "Yellow" used to have red marks, so anyone who picked it back then gets today's Yellow. */
+export const current = (t: Theme | null | undefined): Theme => (!t || (t.bg === BASE.bg && t.mark === '#d92316') ? BASE : t);
 export const THEMES: (Theme & { name: string })[] = [
   { name: 'Yellow', ...BASE },
   { name: 'Sky', bg: '#8fd3ff', mark: '#0b4fd6' },
@@ -23,7 +25,7 @@ export const contrast = (a: RGB, b: RGB) => {
   const [x, y] = [luminance(a), luminance(b)];
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 };
-/** Nudges a cross colour until it stands out from the squares it sits on. */
+/** Nudges a dot colour until it stands out from the squares it sits on. */
 function readable(c: RGB, on: RGB, to: RGB) {
   for (let t = 0; t < 1; t += 0.05) {
     const m = mix(c, to, t);
@@ -35,10 +37,13 @@ function readable(c: RGB, on: RGB, to: RGB) {
 /** CSS variables for a theme. The base theme uses the ones in globals.css. */
 export function themeVars(t: Theme): Record<string, string> {
   if (t.bg === BASE.bg && t.mark === BASE.mark) return {};
-  const bg = rgb(t.bg);
   const mark = rgb(t.mark);
-  const ink = [27, 24, 19];
   const white = [255, 255, 255];
+  const marks = (light: RGB, dark: RGB) => ({ '--mark': `light-dark(${css(readable(mark, light, [0, 0, 0]))},${css(readable(mark, dark, white))})` });
+  // The usual page with other dots: keep the page's own light and dark colours. These two are --cell in globals.css.
+  if (t.bg === BASE.bg) return marks(rgb('#f4f0e6'), rgb('#3a3119'));
+  const bg = rgb(t.bg);
+  const ink = [27, 24, 19];
   const lightCell = mix([243, 242, 240], bg, 0.12);
   const darkCell = mix([54, 54, 54], bg, 0.12);
   return {
@@ -48,6 +53,6 @@ export function themeVars(t: Theme): Record<string, string> {
     '--soft': 'light-dark(#55524b,#c9c6be)',
     '--sheet': `light-dark(#fff,${css(mix([34, 34, 34], bg, 0.1))})`,
     '--cell': `light-dark(${css(lightCell)},${css(darkCell)})`,
-    '--mark': `light-dark(${css(readable(mark, lightCell, [0, 0, 0]))},${css(readable(mark, darkCell, white))})`,
+    ...marks(lightCell, darkCell),
   };
 }

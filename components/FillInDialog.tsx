@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Habit } from '@/lib/habits';
 import { addDays, dayKey, isOn, monday, pauseOn } from '@/lib/stats';
-import { Cross } from './Cross';
+import { Dot } from './Dot';
 
 export type Filled = { habit: Habit; add: string[]; remove: string[] };
 const md = (d: Date) => d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
@@ -41,7 +41,7 @@ export function FillInDialog({ habits, now, onSave, onClose }: { habits: Habit[]
                       <button key={k} type="button" className={paused ? 'day paused' : 'day'} disabled={paused && !on} aria-pressed={on}
                         aria-label={`${h.name}, ${d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}${paused ? ', paused' : ''}`}
                         onClick={() => setChanged({ ...changed, [`${h.id} ${k}`]: !on })}>
-                        {on ? <Cross /> : d.toLocaleDateString(undefined, { weekday: 'narrow' })}
+                        {on ? <Dot /> : d.toLocaleDateString(undefined, { weekday: 'narrow' })}
                       </button>
                     );
                   })}

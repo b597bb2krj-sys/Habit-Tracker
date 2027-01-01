@@ -5,7 +5,7 @@ import { account, forget } from './account';
 
 type View = 'login' | 'signup' | 'recover';
 const TEXT = {
-  login: { title: 'Cross off today. Keep the streak.', button: 'Sign in', wrong: "That username and password don't match." },
+  login: { title: 'One more day. Keep the streak.', button: 'Sign in', wrong: "That username and password don't match." },
   signup: { title: 'Create your account', button: 'Create account', wrong: '' },
   recover: { title: 'Set a new password', button: 'Save new password', wrong: "That username and recovery code don't match." },
 };
