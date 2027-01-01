@@ -1,4 +1,8 @@
-:root{color-scheme:light dark;--bg:light-dark(#ffd02e,#1c1708);--ink:light-dark(#1b1813,#fff3cf);--sheet:light-dark(#fff,#2b2412);--cell:light-dark(#f4f0e6,#3a3119);--soft:light-dark(#5f584a,#c9bb92);--red:light-dark(#d92316,#ff6a50);--mark:light-dark(#17894a,#4ccb84);--pi:var(--ink)}
+/* The Sunrise look: the icon's navy, cream and orange. Other looks replace these, in lib/theme.ts.
+   --pi: text on the page. --mark: charts. --done and --dot: a finished day's square, and its dot. */
+:root{color-scheme:light dark;--bg:light-dark(#27346f,#12183a);--pi:#fff3e6;--ink:light-dark(#1c2450,#fff3e6);--sheet:light-dark(#fff3e6,#1e2856);--cell:light-dark(#f1dfcc,#303c75);--soft:light-dark(#665a5e,#bcc3e2);--red:light-dark(#c81e12,#ff8a75);--mark:light-dark(#c9501f,#ff9468);--done:light-dark(#27346f,#0f1533);--dot:#ff9468}
+/* Chosen in Colours. This has to be a rule here: the build rewrites light-dark() for older phones, and only sees colour schemes set in this file. */
+:root[data-look=day]{color-scheme:light}:root[data-look=night]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 'Archivo Variable',system-ui,sans-serif;overflow-x:clip}
 main{max-width:960px;margin:auto;padding:clamp(20px,4vw,48px) 16px 96px}
@@ -12,12 +16,14 @@ button:disabled{cursor:default;opacity:.35}
 header,footer{color:var(--pi)}header button{border-color:var(--pi)}header .acts{margin:0}
 dialog .main{background:var(--ink);color:var(--sheet)}
 .theme{margin-bottom:16px}
-.theme h2{margin:0;font-size:20px}
+.theme h2{margin:0 0 12px;font-size:20px}
 .sw{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 18px}
 .sw button{display:flex;align-items:center;gap:10px;padding:0 14px 0 8px}
+.sw .look{padding:0 14px}
 .sw i{width:28px;height:28px;border-radius:6px;display:grid;place-items:center;border:1px solid var(--soft)}
 .sw svg{width:18px;height:18px}
 .sw [aria-pressed=true]{background:var(--ink);color:var(--sheet)}
+.theme h3{margin:0;font-size:16px}
 .pick{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end}.pick label{margin:0;flex:1 1 130px}.pick input{padding:4px;cursor:pointer}
 :focus-visible{outline:3px solid var(--ink);outline-offset:2px}header :focus-visible{outline-color:var(--pi)}
 .sheet{background:var(--sheet);border-radius:14px;padding:clamp(12px,3vw,28px)}
@@ -33,7 +39,8 @@ dialog .main{background:var(--ink);color:var(--sheet)}
 .head .now{color:var(--ink);font-weight:800}
 .day{padding:0;border:2px solid transparent;background:var(--cell);height:48px;display:grid;place-items:center}
 .day.now{border-color:var(--ink)}
-.day svg{width:30px;height:30px;fill:var(--mark)}
+.day[aria-pressed=true]{background:var(--done)}.day.now[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--sheet)}
+.day svg{width:30px;height:30px;fill:var(--dot)}
 .more{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:16px 32px;align-items:end;padding:4px 0 8px}
 .more dl{display:flex;gap:24px;margin:0}.more dt{font-size:14px;color:var(--soft)}.more dd{margin:0;font-size:26px;font-weight:800;line-height:1.1}
 .heat{display:grid;grid-template-rows:repeat(7,12px);grid-auto-flow:column;grid-auto-columns:12px;gap:3px}
@@ -78,7 +85,7 @@ footer{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;margin-top:16
 .catacts{display:flex;gap:8px;flex:none}.cat h3{overflow-wrap:anywhere}.addcat{margin-top:22px}
 .account section{color:var(--ink);margin-top:24px}.account section p{margin:0 0 14px}.account section .after{margin:14px 0 0!important}
 .day.paused,.heat i.p,.bar.paused,.key i{background:repeating-linear-gradient(135deg,var(--cell) 0 4px,transparent 4px 8px)}
-.day.paused{opacity:1;border-style:dashed;border-color:var(--cell)}.day.paused.now{border-color:var(--ink)}.day.paused svg{opacity:.45}
+.day.paused{opacity:1;border-style:dashed;border-color:var(--cell)}.day.paused.now{border-color:var(--ink)}.day.paused svg{fill:var(--mark);opacity:.45}
 .heat i.p{box-shadow:inset 0 0 0 1px var(--cell)}.bar.paused.on{background:var(--cell)}
 .key{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--soft);margin:12px 0 0}.key i{width:18px;height:18px;border-radius:3px;border:1px solid var(--cell);flex:none}
 .more .acts{margin:0}.pauses{list-style:none;margin:0;padding:0;flex:1 1 100%;font-size:15px}.pauses li{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:420px;padding:4px 0}
@@ -101,3 +108,5 @@ dialog form>p.under{margin:-8px 0 14px}
 .home{margin-top:16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px 24px}.home h2{margin:0;font-size:20px}.home p{margin:2px 0 0;color:var(--soft)}.sheet .main{background:var(--ink);color:var(--sheet)}
 .steps{list-style:none;margin:0 0 6px;padding:0}.steps li{display:flex;align-items:center;gap:16px;padding:12px 0;border-top:2px solid var(--cell);font-size:17px;line-height:1.35}.steps :is(svg,img,i){flex:none;width:44px;height:44px;border-radius:10px}.steps svg{padding:9px;background:var(--cell);fill:none;stroke:var(--ink);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.steps i{display:grid;place-items:center;background:var(--cell);font:800 26px/1 system-ui}
 dialog>p{margin:0 0 16px;font-size:15px;color:var(--soft)}
+/* These float over the page, and Sunrise's page is as dark as they are. */
+.cheer,.toast{outline:2px solid var(--pi)}

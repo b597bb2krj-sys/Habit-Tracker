@@ -1,10 +1,11 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { allCategories, applyOps, CATEGORIES, fillIn, findCategory, isBuiltIn, MAX_CATEGORIES, type Cheer, type Habit, type Op, type Pause, type Theme } from '@/lib/habits';
+import { allCategories, applyOps, CATEGORIES, fillIn, findCategory, isBuiltIn, MAX_CATEGORIES, type Cheer, type Habit, type Look, type Op, type Pause, type Theme } from '@/lib/habits';
+import { applyLook, savedLook } from '@/lib/look';
 import { reached } from '@/lib/milestones';
 import { addDays, count, dayKey, hasPattern, isOn, monday, pauseOn, startDay, streaks, weeksSoFar } from '@/lib/stats';
-import { current, themeVars } from '@/lib/theme';
+import { BASE, themeVars } from '@/lib/theme';
 import { account, forget } from './account';
 import { CategoryDialog, type CategoryDraft } from './CategoryDialog';
 import { Dot } from './Dot';
@@ -36,26 +37,28 @@ function useToday() {
   return now;
 }
 
-/** Applies the theme to the page, and remembers it so the next visit starts in it. */
-function useTheme(theme: Theme | null | undefined) {
+/** Applies the colours, and day or night, to the page, and remembers it so the next visit starts that way. */
+function useTheme(theme: Theme | null | undefined, look: Look | undefined) {
   useLayoutEffect(() => {
     let t = theme;
     try {
       if (t === undefined) t = JSON.parse(localStorage.getItem(THEME_KEY) ?? 'null');
       else localStorage.setItem(THEME_KEY, JSON.stringify(t));
     } catch {}
-    const vars = Object.entries(themeVars(current(t)));
+    const vars = Object.entries(themeVars(t ?? BASE));
+    const shown = look ?? savedLook();
+    if (look) applyLook(look);
     const { style } = document.documentElement;
     vars.forEach(([k, v]) => style.setProperty(k, v));
     // Matches the colour around the phone's clock and battery to the person's own colours.
     const metas = [...document.querySelectorAll<HTMLMetaElement>('meta[name=theme-color]')];
     const before = metas.map((m) => m.content);
-    if (vars.length) metas.forEach((m) => { m.content = getComputedStyle(document.body).backgroundColor; });
+    if (vars.length || shown !== 'auto') metas.forEach((m) => { m.content = getComputedStyle(document.body).backgroundColor; });
     return () => {
       vars.forEach(([k]) => style.removeProperty(k));
       metas.forEach((m, i) => { m.content = before[i]; });
     };
-  }, [theme]);
+  }, [theme, look]);
 }
 
 const showDay = (k: string) => {
@@ -115,7 +118,8 @@ export function Tracker({ demo, name, version }: { demo: boolean; name: string; 
   const undoTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useAutoUpdate(version, latest, unsaved || colours || moving || !!deleted || cheers.length > 0);
   const theme = preview ?? state?.theme;
-  useTheme(theme);
+  const look = state ? (state.look ?? 'auto') : undefined;
+  useTheme(theme, look);
 
   const habits = state?.habits ?? [];
   const categories = allCategories(state);
@@ -226,7 +230,7 @@ export function Tracker({ demo, name, version }: { demo: boolean; name: string; 
       {problem === 'invalid' && <p className="note" role="alert">That change couldn&apos;t be saved. Reload the page and try again.</p>}
 
       {colours && (
-        <ThemePanel theme={current(theme)} onPreview={setPreview} onSave={(t) => { send({ type: 'theme', theme: t }); setPreview(null); }} onDone={() => setColours(false)} />
+        <ThemePanel theme={theme ?? BASE} look={look ?? 'auto'} onLook={(l) => send({ type: 'look', look: l })} onPreview={setPreview} onSave={(t) => { send({ type: 'theme', theme: t }); setPreview(null); }} onDone={() => setColours(false)} />
       )}
 
       {state && moving && (habits.length > 0 || own.length > 0) && (

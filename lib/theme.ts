@@ -1,10 +1,10 @@
 import type { Theme } from './habits';
 
-export const BASE: Theme = { bg: '#ffd02e', mark: '#17894a' };
-/** The saved theme, or the base one. "Yellow" used to have red marks, so anyone who picked it back then gets today's Yellow. */
-export const current = (t: Theme | null | undefined): Theme => (!t || (t.bg === BASE.bg && t.mark === '#d92316') ? BASE : t);
+export const BASE: Theme = { bg: '#27346f', mark: '#ff9468' };
+const YELLOW: Theme = { bg: '#ffd02e', mark: '#17894a' };
 export const THEMES: (Theme & { name: string })[] = [
-  { name: 'Yellow', ...BASE },
+  { name: 'Sunrise', ...BASE },
+  { name: 'Yellow', ...YELLOW },
   { name: 'Sky', bg: '#8fd3ff', mark: '#0b4fd6' },
   { name: 'Coral', bg: '#ff8f78', mark: '#5b1fa8' },
   { name: 'Mint', bg: '#a5ecc6', mark: '#0a7350' },
@@ -34,25 +34,40 @@ function readable(c: RGB, on: RGB, to: RGB) {
   return to;
 }
 
+const both = (light: string, dark: string) => `light-dark(${light},${dark})`;
+
 /** CSS variables for a theme. The base theme uses the ones in globals.css. */
 export function themeVars(t: Theme): Record<string, string> {
   if (t.bg === BASE.bg && t.mark === BASE.mark) return {};
   const mark = rgb(t.mark);
   const white = [255, 255, 255];
-  const marks = (light: RGB, dark: RGB) => ({ '--mark': `light-dark(${css(readable(mark, light, [0, 0, 0]))},${css(readable(mark, dark, white))})` });
-  // The usual page with other dots: keep the page's own light and dark colours. These two are --cell in globals.css.
-  if (t.bg === BASE.bg) return marks(rgb('#f4f0e6'), rgb('#3a3119'));
+  const marks = (light: RGB, dark: RGB) => both(css(readable(mark, light, [0, 0, 0])), css(readable(mark, dark, white)));
+  // Sunrise with other dots. These are --cell, then --done, in globals.css.
+  if (t.bg === BASE.bg) return { '--mark': marks(rgb('#f1dfcc'), rgb('#303c75')), '--dot': both(css(readable(mark, rgb('#27346f'), white)), css(readable(mark, rgb('#0f1533'), white))) };
+  // On any other page, finished days have a plain square.
+  const plain = { '--done': 'var(--cell)', '--dot': 'var(--mark)', '--red': both('#d92316', '#ff6a50') };
+  if (t.bg === YELLOW.bg) return {
+    ...plain,
+    '--bg': both(YELLOW.bg, '#1c1708'),
+    '--pi': 'var(--ink)',
+    '--ink': both('#1b1813', '#fff3cf'),
+    '--soft': both('#5f584a', '#c9bb92'),
+    '--sheet': both('#fff', '#2b2412'),
+    '--cell': both('#f4f0e6', '#3a3119'),
+    '--mark': marks(rgb('#f4f0e6'), rgb('#3a3119')),
+  };
   const bg = rgb(t.bg);
   const ink = [27, 24, 19];
   const lightCell = mix([243, 242, 240], bg, 0.12);
   const darkCell = mix([54, 54, 54], bg, 0.12);
   return {
+    ...plain,
     '--bg': t.bg,
     '--pi': css(contrast(ink, bg) >= contrast(white, bg) ? ink : white),
-    '--ink': 'light-dark(#1b1813,#f6f4ef)',
-    '--soft': 'light-dark(#55524b,#c9c6be)',
-    '--sheet': `light-dark(#fff,${css(mix([34, 34, 34], bg, 0.1))})`,
-    '--cell': `light-dark(${css(lightCell)},${css(darkCell)})`,
-    ...marks(lightCell, darkCell),
+    '--ink': both('#1b1813', '#f6f4ef'),
+    '--soft': both('#55524b', '#c9c6be'),
+    '--sheet': both('#fff', css(mix([34, 34, 34], bg, 0.1))),
+    '--cell': both(css(lightCell), css(darkCell)),
+    '--mark': marks(lightCell, darkCell),
   };
 }

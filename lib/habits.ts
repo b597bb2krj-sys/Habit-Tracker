@@ -5,6 +5,7 @@
 // optional fields here: older code keeps fields it does not know.
 
 export type Theme = { bg: string; mark: string };
+export type Look = 'auto' | 'day' | 'night'; // auto: whatever the phone or computer is set to
 export type Pause = { from: string; to?: string }; // first and last paused day; no `to` while it's still going
 export type Cheer = { n: number; unit: 'day' | 'week'; day: string }; // a streak milestone, and a day in that streak
 export type Habit = {
@@ -19,7 +20,7 @@ export type Habit = {
   cheers?: Cheer[]; // the milestones shown
 };
 export type Category = { id: string; name: string };
-export type State = { version: 1; habits: Habit[]; theme: Theme | null; categories?: Category[]; order?: string[] };
+export type State = { version: 1; habits: Habit[]; theme: Theme | null; look?: Look; categories?: Category[]; order?: string[] };
 // habits: in the person's order. categories: the person's own. order: the ids of all categories, once they've moved any
 
 export type Op =
@@ -33,7 +34,8 @@ export type Op =
   | { type: 'delete-category'; id: string }
   | { type: 'move'; id: string; before: string | null } // just before that habit, or last
   | { type: 'move-category'; id: string; before: string | null }
-  | { type: 'theme'; theme: Theme };
+  | { type: 'theme'; theme: Theme }
+  | { type: 'look'; look: Look };
 
 export const CATEGORIES = [
   { id: 'physical', name: 'Physical exercise', ideas: ['Take a walk', 'Stretch', 'Drink water'] },
@@ -121,6 +123,8 @@ export function applyOp(s: State, op: Op): State {
       return { ...s, order: moveBefore(allCategories(s), op.id, op.before).map((c) => c.id) };
     case 'theme':
       return { ...s, theme: op.theme };
+    case 'look':
+      return { ...s, look: op.look };
   }
 }
 /**
@@ -150,6 +154,7 @@ const isCheer = (v: unknown): v is Cheer => isObj(v) && typeof v.n === 'number' 
 const cleanCheer = ({ n, unit, day }: Cheer): Cheer => ({ n, unit, day });
 const isTheme = (v: unknown): v is Theme =>
   isObj(v) && typeof v.bg === 'string' && HEX.test(v.bg) && typeof v.mark === 'string' && HEX.test(v.mark);
+const isLook = (v: unknown): v is Look => v === 'auto' || v === 'day' || v === 'night';
 const isCategory = (v: unknown): v is Category => isObj(v) && isId(v.id) && typeof v.name === 'string' && v.name.length <= MAX_CATEGORY_NAME;
 
 function parseOp(o: unknown): Op | null {
@@ -163,6 +168,7 @@ function parseOp(o: unknown): Op | null {
   if (o.type === 'cheer' && isId(o.id) && isCheer(o.cheer)) return { type: 'cheer', id: o.id, cheer: cleanCheer(o.cheer) };
   if (o.type === 'mark' && isId(o.id) && isDay(o.day) && typeof o.on === 'boolean') return { type: 'mark', id: o.id, day: o.day, on: o.on };
   if (o.type === 'theme' && isTheme(o.theme)) return { type: 'theme', theme: { bg: o.theme.bg, mark: o.theme.mark } };
+  if (o.type === 'look' && isLook(o.look)) return { type: 'look', look: o.look };
   if (o.type === 'save' && isObj(o.habit)) {
     const { id, name, goal, cat, created, days, pauses, cheered, cheers } = o.habit;
     if (!isId(id) || typeof name !== 'string' || !name.trim() || name.length > 80) return null;
@@ -191,5 +197,5 @@ export function parseState(v: unknown): State {
     throw new Error('The saved habits file is not readable');
   if (v.categories !== undefined && !(Array.isArray(v.categories) && v.categories.every(isCategory))) throw new Error('The saved categories are not readable');
   if (v.order !== undefined && !(Array.isArray(v.order) && v.order.every(isId))) throw new Error('The saved category order is not readable');
-  return { ...v, version: 1, habits: v.habits as Habit[], theme: isTheme(v.theme) ? v.theme : null };
+  return { ...v, version: 1, habits: v.habits as Habit[], theme: isTheme(v.theme) ? v.theme : null, ...(v.look !== undefined && { look: isLook(v.look) ? v.look : 'auto' }) };
 }

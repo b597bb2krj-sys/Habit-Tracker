@@ -1,10 +1,12 @@
 'use client';
 import { useEffect, useRef } from 'react';
-import type { Theme } from '@/lib/habits';
+import type { Look, Theme } from '@/lib/habits';
 import { THEMES } from '@/lib/theme';
 import { Dot } from './Dot';
 
-export function ThemePanel({ theme, onPreview, onSave, onDone }: { theme: Theme; onPreview: (t: Theme) => void; onSave: (t: Theme) => void; onDone: () => void }) {
+const LOOKS: [Look, string][] = [['auto', 'Match my phone'], ['day', 'Day'], ['night', 'Night']];
+
+export function ThemePanel({ theme, look, onLook, onPreview, onSave, onDone }: { theme: Theme; look: Look; onLook: (l: Look) => void; onPreview: (t: Theme) => void; onSave: (t: Theme) => void; onDone: () => void }) {
   // Dragging in a colour picker fires many events: show each, save the last.
   const waiting = useRef<Theme | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -25,6 +27,11 @@ export function ThemePanel({ theme, onPreview, onSave, onDone }: { theme: Theme;
   return (
     <section className="sheet theme" aria-label="Colours">
       <h2>Pick your colours</h2>
+      <h3 id="look-title">Day or night</h3>
+      <div className="sw" role="group" aria-labelledby="look-title">
+        {LOOKS.map(([id, name]) => <button key={id} className="look" aria-pressed={look === id} onClick={() => onLook(id)}>{name}</button>)}
+      </div>
+      <h3>Page and dots</h3>
       <div className="sw">
         {THEMES.map(({ name, bg, mark }) => (
           <button key={name} aria-pressed={bg === theme.bg && mark === theme.mark} onClick={() => pick({ bg, mark })}>

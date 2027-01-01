@@ -1,4 +1,5 @@
 'use client';
+import { LOOK_KEY } from '@/lib/look';
 
 const MESSAGES: Record<string, string> = {
   invite: "That invite code isn't right. Check it with whoever invited you.",
@@ -23,5 +24,5 @@ export async function account(action: string, fields: Record<string, string> = {
 
 /** Forgets what this browser remembers about the last person. */
 export function forget() {
-  try { localStorage.removeItem('habit-theme'); } catch {}
+  try { localStorage.removeItem('habit-theme'); localStorage.removeItem(LOOK_KEY); } catch {}
 }

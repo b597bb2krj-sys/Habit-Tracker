@@ -1,10 +1,11 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { toCsv } from '@/lib/csv';
 import { allCategories, applyOp, applyOps, CATEGORIES, EMPTY, fillIn, parseOps, parseState, type Habit, type Op, type State } from '@/lib/habits';
 import { looksLikeMedicine } from '@/lib/medicines';
 import { reached } from '@/lib/milestones';
 import { addDays, dayKey, hasPattern, lately, patternFrom, startDay, streaks, weekly, weeksSoFar } from '@/lib/stats';
-import { BASE, current, THEMES, themeVars } from '@/lib/theme';
+import { BASE, THEMES, themeVars } from '@/lib/theme';
 
 const now = new Date(2026, 11, 29, 12); // a Tuesday
 const habit = (goal: number, days: string[]): Habit => ({
@@ -296,11 +297,25 @@ test('milestones saved the old way are still remembered', () => {
   expect(play(h, on([['2026-12-28', false], ['2026-12-28', true], ['2026-12-29', true]], now)).shown).toEqual([]);
 });
 
-test('dots are green unless someone chose another colour', () => {
-  expect(current(null)).toBe(BASE);
-  expect(current({ bg: '#ffd02e', mark: '#d92316' })).toBe(BASE); // the old Yellow
-  const sky = THEMES.find((t) => t.name === 'Sky')!;
-  expect(current(sky)).toBe(sky);
-  // Other dots on the usual page change only the dots.
-  expect(Object.keys(themeVars({ bg: BASE.bg, mark: '#0b4fd6' }))).toEqual(['--mark']);
+test('Sunrise is the usual look, and chosen colours stay', () => {
+  expect(THEMES[0]).toMatchObject(BASE);
+  // Other dots on the Sunrise page keep the rest of it.
+  expect(Object.keys(themeVars({ bg: BASE.bg, mark: '#0b4fd6' }))).toEqual(['--mark', '--dot']);
+  // Yellow chosen when its marks were red: still a yellow page with red marks.
+  const old = themeVars({ bg: '#ffd02e', mark: '#d92316' });
+  expect(old['--bg']).toContain('#ffd02e');
+  expect(old['--mark']).toContain('rgb(217,35,22)');
+  // Every other theme replaces all of Sunrise's colours, so none of them show through.
+  const names = [...readFileSync('app/globals.css', 'utf8').match(/:root\{[^}]*\}/)![0].matchAll(/(--\w+):/g)].map((m) => m[1]).sort();
+  for (const t of THEMES.slice(1)) expect(Object.keys(themeVars(t)).sort()).toEqual(names);
+});
+test('day or night is saved, and anything else is refused', () => {
+  const ops = parseOps([{ type: 'look', look: 'night' }])!;
+  const s = applyOps({ ...EMPTY, habits: [habit(7, [])] }, ops);
+  expect(s.look).toBe('night');
+  expect(s.habits).toHaveLength(1);
+  expect(parseState(JSON.parse(JSON.stringify(s)))).toEqual(s);
+  expect(parseOps([{ type: 'look', look: 'dusk' }])).toBeNull();
+  expect(parseState({ ...s, look: 'dusk' }).look).toBe('auto');
+  expect('look' in parseState({ version: 1, theme: null, habits: [] })).toBe(false);
 });

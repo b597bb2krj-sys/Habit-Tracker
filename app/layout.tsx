@@ -1,5 +1,6 @@
 import '@fontsource-variable/archivo/wdth.css';
 import './globals.css';
+import { LOOK_SCRIPT } from '@/lib/look';
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 
@@ -13,15 +14,15 @@ export const metadata: Metadata = {
 // The colour around the phone's clock and battery. A person's own colours replace it, in Tracker.
 export const viewport: Viewport = {
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#ffd02e' },
-    { media: '(prefers-color-scheme: dark)', color: '#1c1708' },
+    { media: '(prefers-color-scheme: light)', color: '#27346f' },
+    { media: '(prefers-color-scheme: dark)', color: '#12183a' },
   ],
 };
 
 export default function Layout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
-      <body>{children}</body>
+    <html lang="en" suppressHydrationWarning>
+      <body><script dangerouslySetInnerHTML={{ __html: LOOK_SCRIPT }} />{children}</body>
     </html>
   );
 }
